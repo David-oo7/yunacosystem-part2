@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Faqat kerakli ruxsatlar (prompt 11-bo'lim). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Ovozli buyruq: mikrofon FAQAT foydalanuvchi ruxsat berganda so'raladi. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- "Rasmga olib tushuntir": bitta kadr uchun kamera (FAQAT ruxsat
+         berganda ishlatiladi, preview ko'rsatilmaydi). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <!-- Fon rasmini tizim devoriga qo'yish ixtiyoriy funksiyasi. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Mahalliy eslatmalar: bildirishnoma + reboot'dan keyin qayta jadvalash. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 12+: aniq alarm (setAlarmClock) shu ruxsatni talab qiladi;
+         berilmasa kod noexact (setAndAllowWhileIdle) rejimiga tushadi. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- "Yuna" uyg'otish so'zi: doimiy fon mikrofon xizmati + CPU uxlamasin. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Xavfli amallar uchun qo'shimcha tasdiq (biometrik yoki telefon PIN'i).
+         Bu ruxsat "mavjud bo'lsa" tipidagi: telefonda biometrik bo'lmasa
+         DEVICE_CREDENTIAL (PIN/parol) ishlatiladi - AuthPrompt.qaraladi. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Faqat Android 12 va undan oldin: "Namunani saqlash" (fayl tanlash) UI'dan
+         tanlangan faylni MediaStore'siz o'qish uchun. 13+ da SAF (OpenDocument)
+         ishlatiladi - bu ruxsat kerak EMAS, shu sabab maxSdkVersion bilan berildi. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- Package visibility: QUERY_ALL_PACKAGES O'RNIGA aniq <queries>
+         (boshqa ilovalarni ochish uchun launcher shu ma'lumotni ko'radi). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".launcher.YunaApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.YunaLauncher"
+        tools:targetApi="36">
+
+        <activity
+            android:name=".launcher.LauncherActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|navigation|colorMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:stateNotNeeded="true"
+            android:windowSoftInputMode="adjustResize">
+
+            <!-- Standart Home ilovasi sifatida tanlanishi uchun. -->
+            <intent-filter android:priority="1">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!-- Ilovalar ro'yxatidan / Android Studio'dan ham ochilishi uchun. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Mahalliy eslatmalar: AlarmManager qo'ng'irog'i va reboot tiklash. -->
+        <receiver
+            android:name=".platform.ReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".platform.BootReceiver"
+            android:exported="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- "Yuna" uyg'otish so'zi tinglagichi (xom AudioRecord + MFCC). -->
+        <service
+            android:name=".voice.WakeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+    </application>
+</manifest>

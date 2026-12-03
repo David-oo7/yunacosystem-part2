@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Launcher doim qoramtir (cyberpunk). Material 3 asosi. -->
+    <style name="Theme.YunaLauncher" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:colorPrimary">@color/yuna_violet</item>
+        <item name="android:colorSecondary">@color/yuna_blue</item>
+        <item name="android:colorBackground">@color/yuna_bg_deep</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <!-- Tizim devori (wallpaper) launcher ostidan ko'rinsin. -->
+        <item name="android:windowShowWallpaper">true</item>
+
+        <!-- Android 16 edge-to-edge: status/panel batarni kontent bosmaydi. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowTranslucentNavigation">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+    </style>
+</resources>

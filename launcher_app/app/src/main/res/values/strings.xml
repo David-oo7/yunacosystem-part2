@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yuna Launcher</string>
+
+    <!-- Bosh ekran -->
+    <string name="search_hint">Ilovalarni qidirish</string>
+    <string name="drawer_open">Ilovalar ro\'yxatini ochish</string>
+    <string name="drawer_close">Ilovalar ro\'yxatini yopish</string>
+    <string name="favorites_title">Sevimli ilovalar</string>
+    <string name="chat_open">Yuna bilan suhbat</string>
+    <string name="settings_open">Sozlamalar</string>
+    <string name="mic_start">Mikrofonni yoqish</string>
+    <string name="yuna_status_idle">Yuna tayyor</string>
+
+    <!-- Suhbat -->
+    <string name="chat_title">Yuna Chat</string>
+    <string name="chat_input_hint">Savolingizni yozing…</string>
+    <string name="chat_send">Yuborish</string>
+    <string name="chat_clear">Tarixni tozalash</string>
+    <string name="chat_offline_notice">Internet yo\'q — Yuna mahalliy javob bermoqda</string>
+
+    <!-- Onboarding -->
+    <string name="welcome_title">Yuna Launcher\'ga xush kelibsiz</string>
+    <string name="welcome_body">Bu ilova Android 16 uchun mo\'ljallangan: 2D Yuna qahramoni, AI yordamchi va ilovalarni boshqarish bitta bosh ekranda.</string>
+    <string name="home_set_title">Yuna\'ni standart Home qiling</string>
+    <string name="home_set_body">Home tugmasi yoki siljitish (swipe-up) harakati Yuna\'ni ochishi uchun tizim sozlamalarida uni "Default home app" deb tanlang.</string>
+    <string name="home_set_button">Tizim sozlamalarini ochish</string>
+    <string name="button_continue">Davom etish</string>
+    <string name="button_skip">O\'tkazib yuborish</string>
+
+    <!-- Sozlamalar bo\'limlari -->
+    <string name="settings_character">Yuna qahramoni</string>
+    <string name="settings_wallpaper">Fon rasmi</string>
+    <string name="settings_ai">AI provayder</string>
+    <string name="settings_voice">Ovoz</string>
+    <string name="settings_privacy">Maxfiylik</string>
+    <string name="settings_about">Yuna Launcher haqida</string>
+    <string name="settings_back">Orqaga</string>
+
+    <!-- Xabarlar -->
+    <string name="err_app_not_found">Ilova topilmadi yoki ochib bo\'lmadi</string>
+    <string name="err_no_ai_response">Javob olinmadi. AI sozlamalarini tekshiring</string>
+    <string name="err_mic_denied">Mikrofon ruxsati berilmadi — ovozli buyruq ishlamaydi</string>
+    <string name="err_no_stt_service">Qurilmada nutqni matnga aylantirish xizmati yo\'q</string>
+    <string name="err_no_tts_service">Qurilmada matnni ovozga aylantirish xizmati yo\'q</string>
+    <string name="err_network">Tarmoq xatosi: qayta urinib ko\'ring</string>
+    <string name="msg_cleared">Ma\'lumotlar tozalandi</string>
+</resources>

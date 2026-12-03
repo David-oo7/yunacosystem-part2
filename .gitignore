@@ -1,0 +1,75 @@
+.env
+# Yangi mashinaga o'rnatishda saqlanib qoladigan .env zaxiralari (kalitlar!)
+.env*.bak
+__pycache__/
+*.pyc
+memory/agent.db
+memory/screenshots/
+memory/camera/
+memory/bot.log*
+memory/bot_stdout.log*
+memory/file_browser.log*
+
+memory/webapp.log*
+.qoder/
+extracted_model/
+# Local build artifacts (Windows .NET csc chiqaradigan):
+/Yuna_Start.exe
+/Yuna_Stop.exe
+*.pdb
+
+# O'rnatuvchi qurish chiqindilari (katta, qayta yasaladi):
+/installer/stage/
+/dist/
+memory/music_cache/
+memory/install_log.txt
+# Dasturchi vositalarining lokal ma'lumotlari (kod indeksi, patchlar, dev-loglar)
+.ai-agent/
+memory/webapp_url.txt
+# Rejalashtirilgan uyqu holati (lokal ish vaqti ma'lumoti)
+memory/sleep_plan.json
+memory/_test_sleep_plan.json
+# Musiqa: yuklab olingan treklar va keshi (og'ir audio fayllar commit qilinmaydi)
+/music/
+venv/
+.venv/
+
+# Kompanionning lokal holati - har mashinaga/xo'jaga tegishli
+companion_desktop/intruders.log
+companion_desktop/reminders.json
+companion_desktop/.lockscreen_active
+# Qulf ekrani fon videosi - ixtiyoriy (topilmasa gradient fon qoladi), ~440 MB
+companion_desktop/lock_bg.mp4
+companion_desktop/lock_bg/
+# Yuna Launcher (launcher_app) - build chiqindilari va lokal sozlamalar:
+launcher_app/.gradle/
+launcher_app/.kotlin/
+launcher_app/build/
+launcher_app/app/build/
+launcher_app/local.properties
+launcher_app/*.keystore
+launcher_app/*.jks
+# App/sinxov APKlari qayta yasaladi (commit qilinmaydi):
+/*.apk
+/launcher_app/*.apk
+/YunaLauncher*.apk
+
+# Vaqtinchalik yordamchi skriptlar va brend almashtirish zaxirasi:
+/_tmp_*
+/_backup_*
+# Ikki nusxa kafolati qulf fayllari (core/singleton.py) - lokal holat
+memory/*.lock
+
+.vercel
+.env*
+
+# Chat ilovasidan saqlangan fayllar (shaxsiy rasmlar)
+.cloud-attachments/
+# Egasi ovozining biometrik namunasi va xavfsizlik holati - shaxsiy
+memory/voice_login/
+memory/voicelab_sample.wav
+memory/security.json
+memory/security_log.txt
+memory/logs/
+# Kompanionning lokal loglari
+companion_desktop/intruders.log

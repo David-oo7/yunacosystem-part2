@@ -1,0 +1,381 @@
+"""
+Userbot sessiyalari, sozlamalari va chat qoidalari uchun baza qatlami.
+
+Sessiya matni (session string) ochiq holda saqlanmaydi: Fernet bilan
+shifrlanadi va kalit faqat `.env` dagi SESSION_ENCRYPTION_KEY da turadi.
+Telefon raqami ham shifrlangan holda saqlanadi. Baza - loyihadagi SQLite
+(memory/agent.db), shuning uchun sessiya faylga emas, bazaga yoziladi.
+"""
+import base64
+import hashlib
+import os
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from cryptography.fernet import Fernet, InvalidToken
+
+from core.config import BASE_DIR, config
+
+# Chat qoidasi rejimlari:
+#   allow - oq ro'yxat (faqat shu chatlarga javob)
+#   deny  - qora ro'yxat (bu chatga javob yo'q)
+#   on    - majburan yoqilgan (oq ro'yxat bo'lsa ham javob)
+#   off   - majburan o'chirilgan
+RULE_MODES = ("allow", "deny", "on", "off")
+
+DEFAULT_SETTINGS = {
+    "replies_enabled": 1,
+    "only_private_chats": 1,
+    "pause_minutes_after_my_reply": 15,
+}
+
+
+def _connect():
+    """SQLite ulanishi (loyihadagi memory/db.py bilan bir xil fayl)."""
+    Path(config.db_path).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(config.db_path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+@contextmanager
+def _db():
+    conn = _connect()
+    try:
+        _ensure_tables(conn)
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _ensure_tables(conn: sqlite3.Connection):
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_tg_id INTEGER NOT NULL UNIQUE,
+            phone_enc TEXT NOT NULL,
+            session_enc TEXT NOT NULL,
+            username TEXT,
+            status TEXT NOT NULL DEFAULT 'connected',
+            connected_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            last_seen_at TEXT
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_settings (
+            account_id INTEGER PRIMARY KEY,
+            replies_enabled INTEGER NOT NULL DEFAULT 1,
+            only_private_chats INTEGER NOT NULL DEFAULT 1,
+            pause_minutes_after_my_reply INTEGER NOT NULL DEFAULT 15
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_chat_rules (
+            account_id INTEGER NOT NULL,
+            peer_id INTEGER NOT NULL,
+            mode TEXT NOT NULL,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(account_id, peer_id)
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_chat_state (
+            account_id INTEGER NOT NULL,
+            peer_id INTEGER NOT NULL,
+            paused_until REAL NOT NULL DEFAULT 0,
+            intro_sent INTEGER NOT NULL DEFAULT 0,
+            last_reply_at REAL NOT NULL DEFAULT 0,
+            UNIQUE(account_id, peer_id)
+        )"""
+    )
+
+
+def init_db():
+    with _db():
+        pass
+
+
+# ---- Shifrlash ----
+
+def _fernet_key(raw: str) -> bytes:
+    """Fernet kaliti: to'g'ri formatda bo'lsa o'zi, aks holda SHA-256 dan."""
+    raw = (raw or "").strip()
+    if raw:
+        try:
+            if len(base64.urlsafe_b64decode(raw.encode())) == 32:
+                return raw.encode()
+        except Exception:
+            pass
+        return base64.urlsafe_b64encode(hashlib.sha256(raw.encode()).digest())
+    raise ValueError("SESSION_ENCRYPTION_KEY bo'sh.")
+
+
+def ensure_encryption_key() -> str:
+    """Kalit bo'lmasa yaratib, `.env` ga yozadi (git'ga tushmaydi)."""
+    key = (config.userbot_session_key or "").strip()
+    if key:
+        return key
+    key = Fernet.generate_key().decode()
+    env_path = BASE_DIR / ".env"
+    try:
+        existing = env_path.read_text(encoding="utf-8") if env_path.exists() else ""
+        if "SESSION_ENCRYPTION_KEY" not in existing:
+            with env_path.open("a", encoding="utf-8") as f:
+                if existing and not existing.endswith("\n"):
+                    f.write("\n")
+                f.write(f"SESSION_ENCRYPTION_KEY={key}\n")
+    except OSError:
+        # .env yozilmasa ham jarayon davomida ishlaydi (keyingi restartda yangi
+        # kalit kerak bo'ladi - session ochilmaydi, qayta ulash so'raladi).
+        pass
+    os.environ["SESSION_ENCRYPTION_KEY"] = key
+    config.userbot_session_key = key
+    return key
+
+
+def encrypt(value: str) -> str:
+    f = Fernet(_fernet_key(ensure_encryption_key()))
+    return f.encrypt((value or "").encode()).decode()
+
+
+def decrypt(token: str) -> str:
+    f = Fernet(_fernet_key(ensure_encryption_key()))
+    try:
+        return f.decrypt((token or "").encode()).decode()
+    except InvalidToken as exc:
+        raise ValueError("Sessiyani ochib bo'lmadi (kalit o'zgargan).") from exc
+
+
+# ---- Akkauntlar ----
+
+def save_account(owner_tg_id: int, phone: str, session_string: str,
+                 username: str = "") -> int:
+    with _db() as conn:
+        conn.execute(
+            """INSERT INTO userbot_accounts
+                   (owner_tg_id, phone_enc, session_enc, username, status, last_seen_at)
+               VALUES (?, ?, ?, ?, 'connected', CURRENT_TIMESTAMP)
+               ON CONFLICT(owner_tg_id) DO UPDATE SET
+                   phone_enc = excluded.phone_enc,
+                   session_enc = excluded.session_enc,
+                   username = excluded.username,
+                   status = 'connected',
+                   last_seen_at = CURRENT_TIMESTAMP""",
+            (int(owner_tg_id), encrypt(phone), encrypt(session_string), username or ""),
+        )
+        row = conn.execute(
+            "SELECT id FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
+        ).fetchone()
+        account_id = int(row["id"])
+        conn.execute(
+            """INSERT OR IGNORE INTO userbot_settings
+                   (account_id, replies_enabled, only_private_chats,
+                    pause_minutes_after_my_reply)
+               VALUES (?, ?, ?, ?)""",
+            (
+                account_id,
+                DEFAULT_SETTINGS["replies_enabled"],
+                DEFAULT_SETTINGS["only_private_chats"],
+                DEFAULT_SETTINGS["pause_minutes_after_my_reply"],
+            ),
+        )
+    return account_id
+
+
+def get_account(owner_tg_id: int) -> dict | None:
+    """Akkaunt yozuvi (sessiya va telefon ochilgan holda)."""
+    with _db() as conn:
+        row = conn.execute(
+            "SELECT * FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
+        ).fetchone()
+    if row is None:
+        return None
+    item = dict(row)
+    item["phone"] = decrypt(item.pop("phone_enc"))
+    item["session"] = decrypt(item.pop("session_enc"))
+    return item
+
+
+def get_account_public(owner_tg_id: int) -> dict | None:
+    """Menyu uchun xavfsiz ko'rinish: sessiya ochilmaydi, telefon maskalanadi."""
+    with _db() as conn:
+        row = conn.execute(
+            "SELECT id, owner_tg_id, username, status, connected_at, last_seen_at "
+            "FROM userbot_accounts WHERE owner_tg_id = ?",
+            (int(owner_tg_id),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_account(owner_tg_id: int):
+    with _db() as conn:
+        row = conn.execute(
+            "SELECT id FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
+        ).fetchone()
+        if row:
+            account_id = int(row["id"])
+            conn.execute("DELETE FROM userbot_settings WHERE account_id = ?", (account_id,))
+            conn.execute("DELETE FROM userbot_chat_rules WHERE account_id = ?", (account_id,))
+            conn.execute("DELETE FROM userbot_chat_state WHERE account_id = ?", (account_id,))
+        conn.execute(
+            "DELETE FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
+        )
+
+
+def set_status(owner_tg_id: int, status: str):
+    with _db() as conn:
+        conn.execute(
+            "UPDATE userbot_accounts SET status = ?, last_seen_at = CURRENT_TIMESTAMP "
+            "WHERE owner_tg_id = ?",
+            (status, int(owner_tg_id)),
+        )
+
+
+def touch(owner_tg_id: int):
+    with _db() as conn:
+        conn.execute(
+            "UPDATE userbot_accounts SET last_seen_at = CURRENT_TIMESTAMP "
+            "WHERE owner_tg_id = ?",
+            (int(owner_tg_id),),
+        )
+
+
+# ---- Sozlamalar ----
+
+def get_settings(account_id: int) -> dict:
+    with _db() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO userbot_settings (account_id) VALUES (?)",
+            (int(account_id),),
+        )
+        row = conn.execute(
+            "SELECT * FROM userbot_settings WHERE account_id = ?", (int(account_id),)
+        ).fetchone()
+    item = dict(row)
+    item["replies_enabled"] = bool(item.get("replies_enabled"))
+    item["only_private_chats"] = bool(item.get("only_private_chats"))
+    return item
+
+
+def update_settings(account_id: int, **values) -> dict:
+    allowed = {"replies_enabled", "only_private_chats", "pause_minutes_after_my_reply"}
+    updates = {k: v for k, v in values.items() if k in allowed}
+    if updates:
+        for key in ("replies_enabled", "only_private_chats"):
+            if key in updates:
+                updates[key] = 1 if updates[key] else 0
+        assignment = ", ".join(f"{k} = ?" for k in updates)
+        with _db() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO userbot_settings (account_id) VALUES (?)",
+                (int(account_id),),
+            )
+            conn.execute(
+                f"UPDATE userbot_settings SET {assignment} WHERE account_id = ?",
+                (*updates.values(), int(account_id)),
+            )
+    return get_settings(account_id)
+
+
+# ---- Chat qoidalari ----
+
+def set_rule(account_id: int, peer_id: int, mode: str):
+    mode = (mode or "").strip().lower()
+    if mode not in RULE_MODES:
+        raise ValueError(f"mode: {', '.join(RULE_MODES)} bo'lishi kerak.")
+    with _db() as conn:
+        conn.execute(
+            """INSERT INTO userbot_chat_rules (account_id, peer_id, mode, updated_at)
+               VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+               ON CONFLICT(account_id, peer_id) DO UPDATE SET
+                   mode = excluded.mode, updated_at = CURRENT_TIMESTAMP""",
+            (int(account_id), int(peer_id), mode),
+        )
+
+
+def delete_rule(account_id: int, peer_id: int):
+    with _db() as conn:
+        conn.execute(
+            "DELETE FROM userbot_chat_rules WHERE account_id = ? AND peer_id = ?",
+            (int(account_id), int(peer_id)),
+        )
+
+
+def list_rules(account_id: int) -> dict[int, str]:
+    with _db() as conn:
+        rows = conn.execute(
+            "SELECT peer_id, mode FROM userbot_chat_rules WHERE account_id = ?",
+            (int(account_id),),
+        ).fetchall()
+    return {int(r["peer_id"]): r["mode"] for r in rows}
+
+
+# ---- Chat holati (pauza, tanishtiruv) ----
+
+def get_chat_state(account_id: int, peer_id: int) -> dict:
+    with _db() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO userbot_chat_state (account_id, peer_id) VALUES (?, ?)",
+            (int(account_id), int(peer_id)),
+        )
+        row = conn.execute(
+            "SELECT * FROM userbot_chat_state WHERE account_id = ? AND peer_id = ?",
+            (int(account_id), int(peer_id)),
+        ).fetchone()
+    return dict(row)
+
+
+def set_paused_until(account_id: int, peer_id: int, ts: float):
+    with _db() as conn:
+        conn.execute(
+            """INSERT INTO userbot_chat_state (account_id, peer_id, paused_until)
+               VALUES (?, ?, ?)
+               ON CONFLICT(account_id, peer_id) DO UPDATE SET
+                   paused_until = excluded.paused_until""",
+            (int(account_id), int(peer_id), float(ts)),
+        )
+
+
+def mark_intro_sent(account_id: int, peer_id: int):
+    with _db() as conn:
+        conn.execute(
+            """INSERT INTO userbot_chat_state (account_id, peer_id, intro_sent)
+               VALUES (?, ?, 1)
+               ON CONFLICT(account_id, peer_id) DO UPDATE SET intro_sent = 1""",
+            (int(account_id), int(peer_id)),
+        )
+
+
+def mark_replied(account_id: int, peer_id: int):
+    with _db() as conn:
+        conn.execute(
+            """INSERT INTO userbot_chat_state (account_id, peer_id, last_reply_at)
+               VALUES (?, ?, ?)
+               ON CONFLICT(account_id, peer_id) DO UPDATE SET
+                   last_reply_at = excluded.last_reply_at""",
+            (int(account_id), int(peer_id), time.time()),
+        )
+
+
+def clear_runtime_state(account_id: int, peer_id: int | None = None):
+    """Pauza holatini tozalash (ulash/uzishda)."""
+    with _db() as conn:
+        if peer_id is None:
+            conn.execute(
+                "UPDATE userbot_chat_state SET paused_until = 0 WHERE account_id = ?",
+                (int(account_id),),
+            )
+        else:
+            conn.execute(
+                "UPDATE userbot_chat_state SET paused_until = 0 "
+                "WHERE account_id = ? AND peer_id = ?",
+                (int(account_id), int(peer_id)),
+            )

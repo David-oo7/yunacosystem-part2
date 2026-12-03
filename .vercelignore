@@ -1,0 +1,49 @@
+# Vercel'ga yuborilmaydigan fayllar (bundle hajmini kichraytirish + xavfsizlik).
+# .env hech qachon bulutga ketmasligi kerak — kalitlar Vercel env'dan olinadi.
+.env
+.env.*
+!.env.example
+
+.git/
+.github/
+.vercel/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Faqat lokal (Windows) qismlar — cloud rejimda import qilinmaydi.
+tests/
+tools/
+bot/
+net/
+companion_desktop/
+launcher_app/
+installer/
+supabase/
+scripts/
+dist/
+music/
+docs/
+build/
+*.exe
+*.pdb
+*.msi
+*.wav
+*.mp3
+*.mp4
+*.png
+*.jpg
+*.ico
+
+# Lokal ma'lumotlar va loglar.
+memory/logs/
+memory/*.lock
+memory/*.db
+memory/*.db-*
+memory/*.log*
+memory/screenshots/
+memory/camera/
+memory/music_cache/
+memory/sleep_plan.json

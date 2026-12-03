@@ -1,0 +1,30 @@
+# Ish stoli ilovalari uchun: `companion_desktop/companion.py` (PySide6 yon
+dastur, kamera/yuz/ovoz qulfi) va `tools/`dagi lokal ovoz-yuz funksiyalari.
+# Oddiy Telegram bot (main.py) uchun bular SHART EMAS - shuning uchun
+# asosiy requirements.txt dan ajratilgan.
+#
+# O'rnatish:
+#   pip install -r requirements.txt
+#   pip install -r requirements-desktop.txt
+#   pip install -r companion_desktop/requirements.txt   # PySide6
+-r requirements.txt
+# edge-tts versiyasi requirements.txt'da (>=7.3.1) belgilandi: eski 6.1.12
+# Microsoft'dan 403 oladi va ovozli javob ishlamaydi.
+sounddevice==0.5.0
+# numpy/scipy: qattiq pin o'rniga diapazon - resemblyzer (ovoz qulfi) yangi
+# numpy 2.x va scipy 1.18 bilan tekshirilgan. Eski 1.26.4 ham ishlaydi.
+scipy>=1.13
+numpy>=1.26
+playsound==1.3.0
+# Yuzni tanib olish qulfi (tools/face_ops.py) uchun - offline ArcFace:
+#   insightface modeli (buffalo_l) birinchi ishlatishda avtomatik yuklanadi.
+opencv-python==4.10.0.84
+insightface>=0.7.3
+onnxruntime>=1.16
+# ---- OVOZ QULFI (tools/voiceprint_ops.py) - qulfni ovoz bilan ochish ----
+# resemblyzer: offline d-vector (256 o'lchamli) ovoz embedding'i, internet
+# shart emas (model soflar paketi ichida keladi).
+resemblyzer>=0.1.4
+# resemblyzer'ning webrtcvad bog'ichisi pkg_resources'ni ishlatadi - u
+# setuptools 81+ da olib tashlangan, shuning uchun bu pin SHART.
+setuptools<81

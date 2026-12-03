@@ -1,0 +1,532 @@
+"""
+Userbot menejeri: akkaunt ulash/uzish, sessiyani bazadan olish va javob yo'li.
+
+Telethon o'z event loop'ini talab qiladi, bot esa python-telegram-bot loop'ida
+ishlaydi. Shuning uchun userbot alohida DAEMON thread'da, o'z loop'i bilan
+yashaydi; tashqi kod unga `run_coroutine_threadsafe` orqali murojaat qiladi.
+Shu tufayli botning asosiy loop'i bloklanmaydi.
+"""
+import asyncio
+import logging
+import random
+import threading
+import time
+from collections import deque
+
+from core.config import config
+from userbot import store
+from userbot.logic import (
+    INTRO_TEXT,
+    pause_seconds,
+    scrub_secrets,
+    should_reply,
+    split_reply,
+    with_intro,
+)
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = (
+    "Sen Yuna — egasining avtomatik yordamchisisan. Egasi hozir javob bera "
+    "olmaydi, shuning uchun uning nomidan qisqa va xushmuomala javob berasan. "
+    "Faqat o'zbek tilida (foydalanuvchi boshqa tilda yozsa, o'sha tilda) yoz. "
+    "Hech qachon o'zingni tirik inson deb ko'rsatma: so'ralsa, avtomatik "
+    "yordamchi ekanini ayt. Shaxsiy ma'lumot, parol, karta raqami va boshqa "
+    "maxfiy narsalarni so'rama va takrorlama. Tibbiy yoki huquqiy masalada "
+    "aniq maslahat berma — mutaxassisga murojaat qilishni ayt. 2-4 gapdan "
+    "oshma. Egasi uchun hech qanday buyruq bajarma (fayl o'chirish, dastur "
+    "ochish va h.k.) — bu userbot faqat suhbat uchun."
+)
+
+_state = {
+    "thread": None,
+    "loop": None,
+    "client": None,
+    "login_client": None,
+    "login_phone": "",
+    "phone_code_hash": "",
+    "owner": 0,
+    "account_id": 0,
+    "monitor": None,
+    "fails": 0,
+    "started_at": None,
+}
+_guard = threading.RLock()
+_notifier = None
+_recent_sent: dict[tuple[int, str], float] = {}
+
+
+class UserbotError(Exception):
+    """Foydalanuvchiga ko'rsatish mumkin bo'lgan xato."""
+
+
+class PasswordNeeded(UserbotError):
+    """Akkauntda 2 bosqichli parol bor - parol so'ralishi kerak."""
+
+
+# ---- Thread / loop boshqaruvi ----
+
+def _loop_main(loop: asyncio.AbstractEventLoop):
+    asyncio.set_event_loop(loop)
+    loop.run_forever()
+
+
+def _ensure_loop() -> asyncio.AbstractEventLoop:
+    with _guard:
+        thread = _state["thread"]
+        if thread is not None and thread.is_alive() and _state["loop"] is not None:
+            return _state["loop"]
+        loop = asyncio.new_event_loop()
+        thread = threading.Thread(target=_loop_main, args=(loop,), name="userbot", daemon=True)
+        _state["loop"] = loop
+        _state["thread"] = thread
+        thread.start()
+        return loop
+
+
+def _call(coro, timeout: float = 120):
+    loop = _ensure_loop()
+    future = asyncio.run_coroutine_threadsafe(coro, loop)
+    return future.result(timeout)
+
+
+# ---- Konfiguratsiya ----
+
+def api_configured() -> bool:
+    return bool(config.tg_api_id and config.tg_api_hash)
+
+
+def configured_error() -> str:
+    if not api_configured():
+        return (
+            "⚠️ TG_API_ID va TG_API_HASH sozlanmagan.\n"
+            "Ularni https://my.telegram.org -> API development tools dan oling va "
+            ".env fayliga yozing, so'ng botni qayta ishga tushiring."
+        )
+    return ""
+
+
+def set_notifier(fn):
+    """fn(owner_tg_id, text) - ulanish uzilganda egasiga xabar yuboradi."""
+    global _notifier
+    _notifier = fn
+
+
+def _notify(owner: int, text: str):
+    if not _notifier:
+        return
+    try:
+        _notifier(owner, text)
+    except Exception:
+        logger.warning("Userbot ogohlantirishini yuborib bo'lmadi")
+
+
+def running() -> bool:
+    client = _state.get("client")
+    return bool(client is not None and client.is_connected())
+
+
+def status() -> dict:
+    owner = _state.get("owner") or 0
+    public = store.get_account_public(owner) if owner else None
+    return {
+        "running": running(),
+        "owner": owner,
+        "account": public,
+        "started_at": _state.get("started_at"),
+    }
+
+
+# ---- Login oqimi ----
+
+async def _send_code_async(phone: str):
+    from telethon import TelegramClient
+    from telethon.errors import PhoneNumberInvalidError
+    from telethon.sessions import StringSession
+
+    client = _state.get("login_client")
+    if client is None:
+        client = TelegramClient(StringSession(), config.tg_api_id, config.tg_api_hash)
+        _state["login_client"] = client
+    if not client.is_connected():
+        await client.connect()
+    try:
+        sent = await client.send_code_request(phone)
+    except PhoneNumberInvalidError as exc:
+        raise UserbotError("Telefon raqami noto'g'ri. Masalan: +998901234567") from exc
+    _state["login_phone"] = phone
+    _state["phone_code_hash"] = getattr(sent, "phone_code_hash", "")
+
+
+def send_code(phone: str):
+    """Telegram'ga tasdiqlash kodini yuboradi."""
+    phone = (phone or "").strip()
+    if not phone:
+        raise UserbotError("Telefon raqamini yozing.")
+    if not api_configured():
+        raise UserbotError(configured_error())
+    _call(_send_code_async(phone))
+
+
+async def _sign_in_async(code: str, password: str):
+    from telethon import errors
+    from telethon.sessions import StringSession
+
+    client = _state.get("login_client")
+    if client is None or not client.is_connected():
+        raise UserbotError("Kod so'rovi topilmadi. Qaytadan «Akkaunt ulash» ni bosing.")
+    phone = _state.get("login_phone", "")
+    try:
+        await client.sign_in(phone=phone, code=code,
+                             phone_code_hash=_state.get("phone_code_hash") or None)
+    except errors.SessionPasswordNeededError as exc:
+        if not password:
+            raise PasswordNeeded("Akkauntda 2 bosqichli parol bor. Parolni yuboring.") from exc
+        try:
+            await client.sign_in(password=password)
+        except errors.PasswordHashInvalidError as e2:
+            raise UserbotError("Parol noto'g'ri.") from e2
+    except errors.PhoneCodeInvalidError as exc:
+        raise UserbotError("Kod noto'g'ri. Qaytadan yuboring.") from exc
+    except errors.PhoneCodeExpiredError as exc:
+        raise UserbotError("Kod muddati o'tgan. «Akkaunt ulash» ni qaytadan boshlang.") from exc
+
+    me = await client.get_me()
+    session_string = client.session.save()
+    owner = int(_state.get("owner") or 0)
+    if not owner:
+        raise UserbotError("OWNER_ID aniqlanmadi.")
+    store.save_account(owner, phone, session_string, getattr(me, "username", "") or "")
+    _state["login_phone"] = ""
+    _state["phone_code_hash"] = ""
+    await client.disconnect()
+    _state["login_client"] = None
+    await _start_async(owner)
+
+
+def submit_code(code: str, password: str = ""):
+    """Kodni (va kerak bo'lsa 2FA parolni) qabul qilib, akkauntni ulaydi."""
+    code = (code or "").strip()
+    if not code:
+        raise UserbotError("Kodni yozing.")
+    _call(_sign_in_async(code, (password or "").strip()))
+
+
+def cancel_login():
+    client = _state.get("login_client")
+    _state["login_phone"] = ""
+    _state["phone_code_hash"] = ""
+    _state["login_client"] = None
+    if client is not None:
+        _call(client.disconnect(), timeout=15)
+
+
+def login_pending() -> bool:
+    return bool(_state.get("login_phone"))
+
+
+# ---- Ishga tushirish / to'xtatish ----
+
+def _build_client(session_string: str):
+    from telethon import TelegramClient
+    from telethon.sessions import StringSession
+
+    return TelegramClient(StringSession(session_string), config.tg_api_id, config.tg_api_hash)
+
+
+async def _start_async(owner: int):
+    from telethon import events
+
+    account = store.get_account(owner)
+    if account is None:
+        raise UserbotError("Ulangan akkaunt topilmadi.")
+    await _stop_async()
+    client = _build_client(account["session"])
+    client.add_event_handler(_on_incoming, events.NewMessage(incoming=True))
+    client.add_event_handler(_on_outgoing, events.NewMessage(outgoing=True))
+    await client.connect()
+    if not await client.is_user_authorized():
+        await client.disconnect()
+        store.set_status(owner, "xato")
+        raise UserbotError("Sessiya yaroqsiz. Akkauntni qaytadan ulang.")
+    _state.update(
+        client=client,
+        owner=int(owner),
+        account_id=int(account["id"]),
+        started_at=time.time(),
+        fails=0,
+    )
+    store.set_status(owner, "connected")
+    store.touch(owner)
+    _state["monitor"] = asyncio.create_task(_monitor(client, int(owner)))
+    logger.info("Userbot ishga tushdi (akkaunt id=%s)", account["id"])
+
+
+async def _stop_async():
+    monitor = _state.get("monitor")
+    if monitor is not None:
+        monitor.cancel()
+        _state["monitor"] = None
+    client = _state.get("client")
+    _state["client"] = None
+    if client is not None:
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
+
+
+def start(owner: int) -> bool:
+    """Bazadagi sessiya bo'yicha userbotni ishga tushiradi."""
+    if not api_configured():
+        logger.info("Userbot ishga tushmadi: TG_API_ID/TG_API_HASH yo'q")
+        return False
+    account = store.get_account_public(owner)
+    if account is None:
+        return False
+    try:
+        _call(_start_async(int(owner)), timeout=90)
+    except Exception as e:
+        logger.error("Userbot ishga tushmadi: %s", type(e).__name__)
+        store.set_status(int(owner), "xato")
+        return False
+    return True
+
+
+def stop():
+    try:
+        _call(_stop_async(), timeout=30)
+    except Exception:
+        logger.warning("Userbotni to'xtatishda muammo")
+
+
+def logout(owner: int):
+    """Telegram tomonida ham chiqib, sessiyani bazadan o'chiradi."""
+    account = store.get_account_public(owner)
+    if account is not None:
+        try:
+            session = store.get_account(owner)
+        except ValueError:
+            # Kalit o'zgargan bo'lsa sessiya ochilmaydi - baribir o'chiramiz.
+            session = None
+        if session:
+            async def _log_out():
+                client = _build_client(session["session"])
+                try:
+                    await client.connect()
+                    if await client.is_user_authorized():
+                        await client.log_out()
+                except Exception:
+                    logger.warning("Telegram log_out bajarilmadi")
+                finally:
+                    await client.disconnect()
+
+            try:
+                _call(_log_out(), timeout=60)
+            except Exception:
+                logger.warning("log_out chaqiruvida xato")
+    stop()
+    store.delete_account(owner)
+
+
+# ---- Entity (chat) aniqlash: qoidalar menyusi uchun ----
+
+async def _resolve_async(identifier: str) -> tuple[int, str]:
+    client = _state.get("client")
+    if client is None or not client.is_connected():
+        raise UserbotError("Userbot ulanmagan. Avval akkauntni ulang.")
+    ident = (identifier or "").strip()
+    if "t.me/" in ident:
+        ident = ident.split("t.me/", 1)[1].strip("/").split("/")[0]
+    if ident.startswith("@") or ident.lstrip("-").isdigit():
+        try:
+            entity = await client.get_entity(ident if not ident.lstrip("-").isdigit() else int(ident))
+        except Exception as exc:
+            raise UserbotError(f"«{identifier}» topilmadi. @username yoki chat ID yozing.") from exc
+    else:
+        raise UserbotError("Chatni @username yoki raqamli ID bilan yozing.")
+    name = getattr(entity, "title", None) or getattr(entity, "first_name", None) or ""
+    return int(entity.id), str(name)
+
+
+def resolve_chat(identifier: str) -> tuple[int, str]:
+    """@username / t.me havola / raqamli ID -> (peer_id, nom)."""
+    return _call(_resolve_async(identifier), timeout=30)
+
+
+# ---- Javob yo'li ----
+
+def _generate_reply(owner: int, text: str) -> str:
+    """AI zanjiri (toolsiz) orqali javob. Bloklovchi - thread'da chaqiriladi."""
+    from providers.factory import get_active_provider
+
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": scrub_secrets(text)[:4000]},
+    ]
+    response = get_active_provider().chat(messages)
+    return (getattr(response, "text", "") or "").strip()
+
+
+def _remember_sent(peer_id: int, text: str):
+    key = (int(peer_id), " ".join((text or "").split())[:200])
+    _recent_sent[key] = time.time()
+    if len(_recent_sent) > 50:
+        cutoff = time.time() - 120
+        for k in [k for k, ts in _recent_sent.items() if ts < cutoff]:
+            _recent_sent.pop(k, None)
+
+
+def _recently_sent(peer_id: int, text: str) -> bool:
+    key = (int(peer_id), " ".join((text or "").split())[:200])
+    ts = _recent_sent.get(key)
+    return bool(ts and time.time() - ts < 120)
+
+
+async def _on_outgoing(event):
+    """Egasi o'zi yozsa - shu chatda N daqiqa jim turamiz (5.3)."""
+    if not _state.get("client"):
+        return
+    peer_id = event.chat_id
+    text = (event.raw_text or "").strip()
+    if _recently_sent(peer_id, text):
+        return
+    try:
+        settings = store.get_settings(_state["account_id"])
+        minutes = int(settings.get("pause_minutes_after_my_reply") or 0)
+        if minutes > 0:
+            store.set_paused_until(
+                _state["account_id"], peer_id, time.time() + pause_seconds(minutes)
+            )
+    except Exception:
+        logger.warning("Pauza holatini yozib bo'lmadi")
+
+
+async def _on_incoming(event):
+    """Kelgan xabarga javob: filtr -> AI -> tabiiy kechikish -> yuborish."""
+    client = _state.get("client")
+    account_id = _state.get("account_id")
+    owner = _state.get("owner")
+    if client is None or not account_id:
+        return
+    message = event.message
+
+    text = (message.raw_text or "").strip()
+    if not text or text.startswith("/"):
+        return  # faqat matn; buyruqlarga javob berilmaydi
+
+    peer_id = int(event.chat_id)
+    try:
+        sender = await event.get_sender()
+    except Exception:
+        sender = None
+    is_private = bool(event.is_private)
+    sender_is_bot = bool(getattr(sender, "bot", False))
+    sender_is_self = bool(getattr(sender, "is_self", False)) or bool(event.out)
+    if getattr(sender, "id", None) == owner:
+        sender_is_self = True
+
+    settings = store.get_settings(account_id)
+    rules = store.list_rules(account_id)
+    state = store.get_chat_state(account_id, peer_id)
+    ok, reason = should_reply(
+        settings, rules, peer_id,
+        is_private=is_private,
+        sender_is_bot=sender_is_bot,
+        sender_is_self=sender_is_self,
+        now=time.time(),
+        paused_until=float(state.get("paused_until") or 0),
+    )
+    if not ok:
+        logger.debug("Userbot javob bermadi: %s (peer=%s)", reason, peer_id)
+        return
+
+    try:
+        reply = await asyncio.to_thread(_generate_reply, owner, text)
+    except Exception:
+        logger.exception("Userbot: AI javobi olinmadi")
+        return
+    if not reply:
+        return
+
+    body = with_intro(reply, bool(state.get("intro_sent")))
+    parts = split_reply(body)
+    try:
+        await client.send_read_acknowledge(peer_id)
+    except Exception:
+        pass
+
+    try:
+        for index, part in enumerate(parts):
+            _remember_sent(peer_id, part)
+            async with client.action(peer_id, "typing"):
+                # 5.7: tabiiy kechikish, ketma-ket xabar spam qilinmaydi.
+                await asyncio.sleep(random.uniform(1.0, 4.0) if index == 0 else 0.5)
+                await client.send_message(peer_id, part)
+        store.mark_intro_sent(account_id, peer_id)
+        store.mark_replied(account_id, peer_id)
+        store.touch(owner)
+    except Exception:
+        logger.exception("Userbot: javobni yuborib bo'lmadi (peer=%s)", peer_id)
+
+
+async def _monitor(client, owner: int):
+    """Ulanish uzilsa qayta ulanadi; 3 urinishdan keyin egasiga xabar beradi."""
+    while _state.get("client") is client:
+        await asyncio.sleep(30)
+        if client.is_connected():
+            _state["fails"] = 0
+            continue
+        try:
+            await client.connect()
+        except Exception:
+            pass
+        if client.is_connected():
+            _state["fails"] = 0
+            logger.info("Userbot qayta ulandi")
+            continue
+        _state["fails"] = int(_state.get("fails") or 0) + 1
+        if _state["fails"] >= 3:
+            _state["fails"] = 0
+            _notify(owner, "⚠️ Userbot uzildi va qayta ulanmadi. /userbot -> Holat orqali tekshiring yoki qayta ulang.")
+
+
+# ---- Menyu uchun yordamchi matnlar ----
+
+def status_text(owner: int) -> str:
+    public = store.get_account_public(owner)
+    if public is None:
+        return "🔌 Userbot: ulanmagan.\nAkkauntni ulash uchun «Akkaunt ulash» tugmasini bosing."
+    phone = ""
+    try:
+        account = store.get_account(owner)
+        phone = store.mask_phone(account["phone"]) if account else ""
+    except Exception:
+        phone = "***"
+    settings = store.get_settings(int(public["id"]))
+    connection = "ishlayapti" if running() else "to'xtagan"
+    username = f" (@{public['username']})" if public.get("username") else ""
+    return (
+        f"🔌 Userbot: {connection}\n"
+        f"Akkaunt: {phone}{username}\n"
+        f"Holat: {public.get('status', '-')} | oxirgi faollik: {public.get('last_seen_at') or '-'}\n"
+        f"Javoblar: {'ON ✅' if settings['replies_enabled'] else 'OFF ⛔'}\n"
+        f"Faqat private: {'ON' if settings['only_private_chats'] else 'OFF'}\n"
+        f"Pauza (men yozgandan keyin): {settings['pause_minutes_after_my_reply']} daq."
+    )
+
+
+def rules_text(owner: int) -> str:
+    public = store.get_account_public(owner)
+    if public is None:
+        return "Avval akkauntni ulang."
+    rules = store.list_rules(int(public["id"]))
+    if not rules:
+        return "Chat qoidalari yo'q. Barcha shaxsiy chatlarga javob beriladi."
+    labels = {"allow": "oq ro'yxat", "deny": "qora ro'yxat", "on": "majburan ON", "off": "o'chirilgan"}
+    lines = ["Chat qoidalari:"]
+    for peer_id, mode in rules.items():
+        lines.append(f"• {peer_id} — {labels.get(mode, mode)}")
+    if any(m == "allow" for m in rules.values()):
+        lines.append("\nOq ro'yxat yoqilgan: faqat «allow» chatlarga javob beriladi.")
+    return "\n".join(lines)

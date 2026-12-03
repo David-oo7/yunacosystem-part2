@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Yuna cyberpunk palitrasi: binafsha + moviy + neon aksentlar. -->
+    <color name="yuna_bg_deep">#FF0B0718</color>
+    <color name="yuna_violet">#FF7C4DFF</color>
+    <color name="yuna_violet_dark">#FF3B1E78</color>
+    <color name="yuna_blue">#FF40C4FF</color>
+    <color name="yuna_neon">#FFE9D5FF</color>
+    <color name="yuna_surface">#FF160C2B</color>
+    <color name="yuna_text">#FFF3EDFF</color>
+    <color name="yuna_text_dim">#B3C7B8E8</color>
+</resources>

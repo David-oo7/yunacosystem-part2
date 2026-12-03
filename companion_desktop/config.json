@@ -1,0 +1,11 @@
+{
+  "x": -2,
+  "y": 104,
+  "scale": 0.75,
+  "on_top": true,
+  "voice_enabled": true,
+  "listen_music": true,
+  "user_name": "Doston",
+  "companion_name": "",
+  "idle_sleep_seconds": 180
+}

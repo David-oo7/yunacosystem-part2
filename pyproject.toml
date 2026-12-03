@@ -1,0 +1,22 @@
+[project]
+name = "yuna-backend"
+version = "1.0.0"
+description = "Yuna AI - Android va Windows uchun yagona backend (REST/WS + Telegram bot)"
+requires-python = ">=3.12"
+
+# Vercel faqat shu ro'yxatdagi yengil kutubxonalarni o'rnatadi.
+# Windows'ga xos paketlar (pyautogui, opencv, pyaudiowpatch va h.k.) bu yerda
+# YO'Q - ular serverless muhitda ishlamaydi va bundle'ni buzadi.
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "PyYAML==6.0.2",
+    "python-dotenv==1.0.1",
+    "openai==1.51.0",
+    "httpx==0.27.2",
+    "psycopg2-binary>=2.9,<3",
+]
+
+[tool.vercel]
+# Vercel FastAPI instansiyasini shu moduldan yuklaydi.
+entrypoint = "server.app:app"

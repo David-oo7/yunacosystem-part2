@@ -1,0 +1,438 @@
+================================================================================
+   YUNA AI LOYIHASI — FUNKSIYALAR JADVALI
+   UI bilan ishlovchi vs Orqa fonda ishlovchi funksiyalar
+   Tayyorlangan: 2026-11-30
+================================================================================
+
+TUSHUNTIRISH:
+  [UI]      = Faqat ekran/oyna/klaviatura/sichqon bor bo'lsa ishlaydi.
+              Foydalanuvchi ko'rishi yoki fizik qurilma kerak.
+  [BG]      = Orqa fonda, UI-siz ham ishlaydi.
+              Telegram bot, cron, background service ko'rinishida ham bajariladi.
+  [UI+BG]   = Asosan BGda ishlaydi, lekin natijasi UI ga ta'sir qiladi
+              (masalan musiqa ijrosi — laptop fonda, lekin dinamik kerak).
+
+================================================================================
+QISM 1 — UI BILAN ISHLAYDIGAN FUNKSIYALAR (UI kerak)
+================================================================================
+
+FAYL: tools/ui_control.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                 | SABAB
+─────────────────────────────────────────────────────────
+get_screen_size()        | [UI] Ekran o'lchamini o'qiydi — monitor kerak
+move_mouse_to(x, y)      | [UI] Sichqonchani harakatga keltiradi — grafik sessiya kerak
+click_mouse(x, y)        | [UI] Sichqonchani bosadi — grafik sessiya kerak
+double_click(x, y)       | [UI] Ikki marta bosiladi — grafik sessiya kerak
+right_click(x, y)        | [UI] O'ng tugma — grafik sessiya kerak
+drag_mouse(...)          | [UI] Tortib-sudrab boshqarish — grafik sessiya kerak
+scroll_mouse(...)        | [UI] Scroll qilish — grafik sessiya kerak
+type_text(text)          | [UI] Fokusda turgan oynaga matn teradi
+press_key(key)           | [UI] Tugma bosish — faol oyna kerak
+press_hotkey(keys)       | [UI] Kombinatsiya (Ctrl+C ...) — faol oyna kerak
+record_screen(duration)  | [UI] Ekranni video qiladi — monitor/grafik kerak
+
+FAYL: tools/window_ops.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+list_windows()             | [UI] Ochiq oynalar ro'yxati — Windows GDI sessiya kerak
+focus_window(title)        | [UI] Oynani oldinga chiqaradi — grafik sessiya kerak
+window_action(title, act)  | [UI] minimize/maximize/restore/close — GUI kerak
+move_resize_window(...)    | [UI] Oynani ko'chirish/kattalashtirish — GUI kerak
+minimize_all_windows()     | [UI] Win+D — grafik sessiya kerak
+
+FAYL: tools/notepad_ops.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+type_live(text, ...)       | [UI] Notepad oynasini ochib, belgi-belgi teradi
+_ensure_notepad_open()     | [UI] notepad.exe jarayonini ishga tushiradi
+_find_notepad_window()     | [UI] Oyna sarlavhasini qidiradi — pygetwindow
+
+FAYL: tools/screenshot_ops.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+capture_screenshot()       | [UI] Ekrandan rasm oladi — monitor kerak (mss)
+analyze_screenshot(prompt) | [UI] Skrinshot + AI tahlil — monitor kerak
+
+FAYL: tools/camera_ops.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+capture_camera_frame()     | [UI*] Webcam kadrini oladi (fizik kamera kerak)
+record_camera_video(...)   | [UI*] Webcamdan video — fizik kamera kerak
+analyze_camera(prompt)     | [UI*] Kamera + AI tahlil — fizik kamera kerak
+  * Bu yerda "UI" deb GUI emas, balki fizik input qurilma (kamera) nazarda tutilgan
+
+FAYL: tools/system_ops.py — UI-ga bog'liq qismlar
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+set_volume(level)          | [UI+BG] Ovoz darajasi — Windows Audio sessiya kerak
+get_volume()               | [UI+BG] Ovoz darajasini o'qish
+set_brightness(level)      | [UI]    Ekran yorqinligi — monitor driver kerak
+get_brightness()           | [UI]    Ekran yorqinligi o'qish
+media_control(action)      | [UI+BG] play/pause/next — pyautogui media tugma
+read_clipboard()           | [UI]    Buferdan o'qish — Windows Clipboard (faol sessiya)
+write_clipboard(text)      | [UI]    Buferga yozish — Windows Clipboard
+show_notification(...)     | [UI]    Windows toast bildirishnomasi — tray/desktop
+
+FAYL: tools/app_control.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+open_app(name_or_path)     | [UI]    os.startfile() — grafik sessiya kerak (GUI ochiladi)
+close_app(process_name)    | [UI+BG] psutil.terminate() — UI-siz ham ishlaydi, lekin
+                           |         yopilayotgan dastur odatda UI dastur
+list_running_apps()        | [BG]    psutil — UI-siz ham ishlaydi (*)
+
+FAYL: tools/browser_ops.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+open_url(url, browser)     | [UI]    Brauzer oynasini ochadi — grafik sessiya kerak
+
+FAYL: tools/music_ops.py — UI/Audio ga bog'liq qismlar
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+play_file(path, ...)       | [UI+BG] MCI/winmm.dll — dinamik kerak, lekin UI yo'q
+pause_music()              | [UI+BG] MCI buyrug'i — audio qurilma kerak
+resume_music()             | [UI+BG] MCI buyrug'i — audio qurilma kerak
+stop_music()               | [UI+BG] MCI buyrug'i — audio qurilma kerak
+music_status()             | [BG]    Faqat holat matni qaytaradi (*)
+yt_download(url, ...)      | [BG]    yt-dlp — tarmoq + disk, GUI kerak emas (*)
+
+FAYL: tools/voiceprint_ops.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | SABAB
+─────────────────────────────────────────────────────────
+enroll_voice(audio_path)   | [UI*]   Mikrofon/audio — fizik qurilma kerak
+verify_voice(audio_path)   | [UI*]   Mikrofon/audio — fizik qurilma kerak
+
+FAYL: tools/mic_ops.py
+─────────────────────────────────────────────────────────
+FUNKSIYA/KLASS             | SABAB
+─────────────────────────────────────────────────────────
+MicRecorder.start()        | [UI*]   sounddevice mikrofon — fizik qurilma kerak
+MicRecorder.stop()         | [UI*]   Yozishni to'xtatib WAV saqlaydi
+
+FAYL: companion_desktop/companion.py (asosiy UI ilova)
+─────────────────────────────────────────────────────────
+Bu fayl BUTUNLAY UI-ga bog'liq — Tkinter/CustomTkinter grafik interfeys.
+BARCHA funksiyalar faqat grafik sessiyada ishlaydi:
+  - LockScreen()          | [UI] Qulf ekrani oynasi
+  - CompanionApp()        | [UI] Asosiy kampanion interfeys
+  - Ovoz bilan ochish     | [UI] Mikrofon + Tkinter
+  - Reminder bildirishnomasi | [UI] UI-da ko'rsatiladi
+  - Qulf ekrani animatsiyasi | [UI] Canvas animatsiyasi
+
+================================================================================
+QISM 2 — ORQA FONDA (UI-SIZ) ISHLAYDIGAN FUNKSIYALAR
+================================================================================
+
+FAYL: main.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | IZOH
+─────────────────────────────────────────────────────────
+main()                     | [BG] Telegram bot polling — UI-siz ishlaydi
+_run_hub()                 | [BG] Hub serveri + Telegram polling
+_run_agent()               | [BG] Agent rejimi — faqat net.agent_client
+
+FAYL: core/orchestrator.py
+─────────────────────────────────────────────────────────
+FUNKSIYA                   | IZOH
+─────────────────────────────────────────────────────────
+process_message(...)       | [BG] LLM + tool chaqiruv sikli — to'liq BGda
+confirm_action(...)        | [BG] Tasdiqlangan xavfli amallarni bajarish
+_chat_with_retry(...)      | [BG] LLM API chaqiruvi — tarmoq, UI yo'q
+_run_tool_for_target(...)  | [BG] Tool bajaruvchi — fon thread'da
+_classify_tools(...)       | [BG] Tool kategoriyalash — mantiq, UI yo'q
+_sticky_tools(...)         | [BG] Tool holat boshqaruvi
+_merge_tools(...)          | [BG] Tool ro'yxatini birlashtirish
+_get_long_memory(...)      | [BG] Xotiradan kontekst olish
+
+FAYL: core/config.py
+─────────────────────────────────────────────────────────
+BARCHA property va metodlar | [BG] Fayl o'qish/yozish — UI yo'q
+  config.active_provider     | [BG]
+  config.gemini_model        | [BG]
+  config.save()              | [BG]
+  config.supabase_configured | [BG]
+
+FAYL: core/rules.py
+─────────────────────────────────────────────────────────
+YUNA_RULES                 | [BG] Matn konstantasi
+PERSONA_WARM               | [BG] Matn konstantasi
+PERSONA_SHOX               | [BG] Matn konstantasi
+persona_block(character)   | [BG] Matn qaytaradi
+character_label(character) | [BG] Matn qaytaradi
+
+FAYL: core/safety.py
+─────────────────────────────────────────────────────────
+is_dangerous(tool_name)    | [BG] Ro'yxat tekshiruvi
+push_pending(...)          | [BG] Dict-ga yozish
+pop_pending(conf_id)       | [BG] Dict-dan olish
+
+FAYL: core/tools_registry.py
+─────────────────────────────────────────────────────────
+TOOLS_SCHEMA               | [BG] OpenAI format tool sxemalari ro'yxati
+execute_tool(name, args)   | [BG] Tool boshqaruvchi dispatcher
+FILE_SEND_TOOLS            | [BG] Set konstantasi
+
+FAYL: providers/factory.py
+─────────────────────────────────────────────────────────
+get_provider(name)         | [BG] Provider obyekti qaytaradi
+get_active_provider()      | [BG] Faol providerni qaytaradi
+get_vision_provider()      | [BG] Vision providerni qaytaradi
+
+FAYL: providers/model_router.py
+─────────────────────────────────────────────────────────
+ModelRouter.chat(...)      | [BG] Multi-model LLM chaqiruvi
+ModelRouter.describe_image | [BG] Rasm tahlili (fayl yo'li orqali)
+classify_task(messages)    | [BG] Vazifa tasniflash — regex mantiq
+supports_tools(model_id)   | [BG] Boolean tekshiruv
+supports_vision(model_id)  | [BG] Boolean tekshiruv
+build_router_from_config() | [BG] Router yaratuvchi
+
+FAYL: providers/openrouter_provider.py
+─────────────────────────────────────────────────────────
+OpenRouterProvider.chat()          | [BG] HTTP API chaqiruvi
+OpenRouterProvider.describe_image()| [BG] Base64 rasm + API
+OpenRouterProvider.transcribe_audio() | [BG] NotImplementedError (Groq kerak)
+
+FAYL: providers/gemini_provider.py
+─────────────────────────────────────────────────────────
+GeminiProvider.chat()          | [BG] HTTP API chaqiruvi
+GeminiProvider.describe_image()| [BG] Base64 rasm + API
+
+FAYL: providers/groq_provider.py
+─────────────────────────────────────────────────────────
+GroqProvider.transcribe_audio()| [BG] Whisper API chaqiruvi — faqat audio fayl kerak
+
+FAYL: memory/db.py (xotira tizimi)
+─────────────────────────────────────────────────────────
+add_message(user_id, ...)  | [BG] DB ga yozish
+get_messages(user_id, ...)  | [BG] DB dan o'qish
+log_action(...)            | [BG] Amal jurnali
+search_memory(query)       | [BG] Qidirish
+delete_memory(mem_id)      | [BG] O'chirish
+forget_all_memories(uid)   | [BG] Hammasini o'chirish
+
+FAYL: net/hub_server.py
+─────────────────────────────────────────────────────────
+Hub.start_in_thread()      | [BG] TCP server thread
+Hub.dispatch(command)      | [BG] Agent buyrug'ini bajaradi
+Hub.list_agents()          | [BG] Ulangan agentlar ro'yxati
+
+FAYL: net/agent_client.py
+─────────────────────────────────────────────────────────
+run_forever()              | [BG] Hub ga ulanib buyruqlarni bajaradi — to'liq BGda
+
+FAYL: bot/telegram_handler.py
+─────────────────────────────────────────────────────────
+BARCHA handler funksiyalari | [BG] Telegram PTB polling — UI yo'q
+  handle_message(...)       | [BG]
+  handle_voice(...)         | [BG]
+  handle_document(...)      | [BG]
+  handle_photo(...)         | [BG]
+  handle_callback_query(...)| [BG]
+  build_app()               | [BG] Application yaratadi
+
+FAYL: tools/file_ops.py
+─────────────────────────────────────────────────────────
+read_file(path)            | [BG] Fayl mazmunini o'qish
+write_file(path, content)  | [BG] Faylga yozish
+list_dir(path)             | [BG] Papka tarkibini ko'rsatish
+delete_file(path)          | [BG] Faylni o'chirish
+delete_folder(path)        | [BG] Papkani o'chirish
+get_file_info(path)        | [BG] Fayl haqida ma'lumot
+prepare_send(path)         | [BG] Telegram uchun fayl tekshiruvi
+get_available_drives()     | [BG] Disk harflari ro'yxati
+list_drives()              | [BG] Disklarni formatlash
+find_file(...)             | [BG] Global fayl qidirish (file_search.py)
+
+FAYL: tools/file_search.py
+─────────────────────────────────────────────────────────
+search(query, roots, ...)  | [BG] Rekursiv fayl qidiruvi — disk I/O
+
+FAYL: tools/terminal_ops.py
+─────────────────────────────────────────────────────────
+run_terminal_command(cmd)  | [BG] subprocess — UI-siz ishlaydi
+
+FAYL: tools/system_ops.py — BGda ishlovchi qismlar
+─────────────────────────────────────────────────────────
+get_system_stats()         | [BG] psutil — CPU/RAM/disk/batareya
+get_battery_status()       | [BG] psutil.sensors_battery()
+sleep_system()             | [BG] powercfg rundll32 — UI kerak emas
+hibernate_system()         | [BG] powercfg /hibernate — UI kerak emas
+lock_workstation()         | [BG] ctypes.windll.user32.LockWorkStation()
+logoff_system()            | [BG] shutdown /l
+cancel_shutdown()          | [BG] shutdown /a
+
+FAYL: tools/power_ops.py
+─────────────────────────────────────────────────────────
+power_ops(action, ...)     | [BG] Barcha amallar subprocess/powershell
+_schedule_wake(time, mode) | [BG] Task Scheduler — UI-siz reja
+_cancel_wake()             | [BG] Task Scheduler — vazifani o'chirish
+_enable_wake_timers()      | [BG] powercfg
+
+FAYL: tools/network_ops.py
+─────────────────────────────────────────────────────────
+get_wifi_status()          | [BG] netsh wlan — UI-siz ishlaydi
+list_wifi_networks()       | [BG] netsh wlan — UI-siz ishlaydi
+list_wifi_profiles(...)    | [BG] netsh wlan — UI-siz ishlaydi
+connect_wifi(profile)      | [BG] netsh wlan connect — UI-siz ishlaydi
+get_network_info()         | [BG] ipconfig /all — UI-siz ishlaydi
+ping_host(host)            | [BG] ping buyrug'i — UI-siz ishlaydi
+internet_speed_test()      | [BG] HTTP download/upload test — UI-siz
+
+FAYL: tools/process_ops.py
+─────────────────────────────────────────────────────────
+list_processes(...)        | [BG] psutil — jarayonlar ro'yxati
+kill_process(name_or_pid)  | [BG] psutil.kill() — UI-siz ishlaydi
+get_process_info(pid)      | [BG] psutil — jarayon haqida ma'lumot
+
+FAYL: tools/web_search.py
+─────────────────────────────────────────────────────────
+search_web(query, ...)     | [BG] HTTP + HTML parser — API-siz, faqat internet
+read_url(url)              | [BG] HTTP + matn tozalash — faqat internet
+
+FAYL: tools/tts_ops.py
+─────────────────────────────────────────────────────────
+speak(text)                | [BG] Audio fayl yasaydi + ijro ettiradi (dinamik kerak)
+voice_status()             | [BG] Holat matni qaytaradi — UI yo'q
+
+FAYL: tools/voicelab_tts.py
+─────────────────────────────────────────────────────────
+synthesize_to_file(text)   | [BG] HTTP API → WAV fayl — UI yo'q
+is_configured()            | [BG] Kalit tekshiruvi
+
+FAYL: tools/voice_ops.py
+─────────────────────────────────────────────────────────
+transcribe(audio_path)     | [BG] Groq Whisper API — fayl yo'li kerak xolos
+
+FAYL: tools/music_ops.py — BGda ishlovchi qismlar
+─────────────────────────────────────────────────────────
+library_files()            | [BG] Papka skanerlash
+library_listing()          | [BG] Ro'yxat matni
+yt_search(query)           | [BG] yt-dlp qidiruv — internet
+yt_download(url, dest)     | [BG] yt-dlp yuklab olish — internet + disk
+music_ops(action, ...)     | [BG/UI+BG] dispatcher — qidirish/yuklab olish [BG],
+                           |             ijro [UI+BG] (dinamik kerak)
+
+FAYL: tools/system_audio.py
+─────────────────────────────────────────────────────────
+system_audio_capture(sec)  | [BG] WASAPI loopback — audio qurilma kerak, GUI yo'q
+save_wav(path, chunks)     | [BG] WAV faylga yozish
+
+FAYL: tools/developer_ops.py
+─────────────────────────────────────────────────────────
+start_dev_server(...)      | [BG] subprocess Popen — UI-siz ishlaydi
+stop_dev_server(...)       | [BG] psutil/subprocess
+restart_dev_server(...)    | [BG] stop + start
+run_project_tests(...)     | [BG] pytest/subprocess — UI-siz
+
+FAYL: tools/git_workflow.py
+─────────────────────────────────────────────────────────
+git_ops(action, ...)       | [BG] git subprocess — UI-siz ishlaydi
+
+FAYL: tools/code_index.py
+─────────────────────────────────────────────────────────
+build_index(path)          | [BG] Fayl skanerlash va indekslash
+search_code(query)         | [BG] Indeksdan qidirish
+
+FAYL: tools/obsidian_ops.py
+─────────────────────────────────────────────────────────
+obsidian_read_note(...)    | [BG] Fayl o'qish
+obsidian_write_note(...)   | [BG] Fayl yozish
+obsidian_search(query)     | [BG] Fayl qidirish
+obsidian_delete_note(...)  | [BG] Fayl o'chirish
+obsidian_daily_note()      | [BG] Fayl yaratish/o'qish
+obsidian_list_notes()      | [BG] Papka skanerlash
+
+FAYL: tools/cleanup_ops.py
+─────────────────────────────────────────────────────────
+cleanup_dir(path, ...)     | [BG] Eski fayllarni o'chirish — disk I/O
+
+FAYL: bot/sleep_plan.py
+─────────────────────────────────────────────────────────
+schedule_sleep(...)        | [BG] Uyqu/uyg'onish rejasini tuzish
+cancel_sleep(...)          | [BG] Rejani bekor qilish
+
+================================================================================
+QISM 3 — XULOSA JADVALI
+================================================================================
+
+KATEGORIYA          | FAYL YOKI MODUL               | HOLAT
+─────────────────────────────────────────────────────────────────────────────
+Ekran/Monitor       | ui_control.py                 | FAQAT UI
+Oyna boshqaruvi     | window_ops.py                 | FAQAT UI
+Notepad yozish      | notepad_ops.py                | FAQAT UI
+Skrinshot           | screenshot_ops.py             | FAQAT UI
+Brauzer ochish      | browser_ops.py (open_url)     | FAQAT UI
+Kompanion ilova     | companion_desktop/companion.py| FAQAT UI
+Clipboard           | system_ops.py (clip)          | FAQAT UI
+Yorqinlik           | system_ops.py (brightness)    | FAQAT UI
+Toast bildirishnoma | system_ops.py (notification)  | FAQAT UI
+Dastur ochish (GUI) | app_control.py (open_app)     | FAQAT UI
+─────────────────────────────────────────────────────────────────────────────
+Musiqa ijrosi       | music_ops.py (play/pause)     | UI+BG (audio qurilma)
+Media tugmalari     | system_ops.py (media_control) | UI+BG
+Ovoz balandligi     | system_ops.py (volume)        | UI+BG (audio sessiya)
+Kamera              | camera_ops.py                 | UI+BG (fizik kamera)
+TTS ovoz            | tts_ops.py                    | UI+BG (dinamik)
+Mikrofon yozish     | mic_ops.py                    | UI+BG (fizik mikrofon)
+─────────────────────────────────────────────────────────────────────────────
+Telegram bot        | bot/telegram_handler.py       | FAQAT BG
+Orchestrator        | core/orchestrator.py          | FAQAT BG
+LLM providerlar     | providers/*                   | FAQAT BG
+Xotira/DB           | memory/db.py                  | FAQAT BG
+Hub/Agent network   | net/hub_server.py + client    | FAQAT BG
+Fayl operatsiyalari | file_ops.py, file_search.py   | FAQAT BG
+Terminal buyruqlari | terminal_ops.py               | FAQAT BG
+Tarmoq (WiFi/ping)  | network_ops.py                | FAQAT BG
+Jarayonlar          | process_ops.py                | FAQAT BG
+Quvvat boshqaruvi   | power_ops.py, system_ops.py   | FAQAT BG
+Qidiruv (internet)  | web_search.py                 | FAQAT BG
+Git                 | git_workflow.py               | FAQAT BG
+Developer tools     | developer_ops.py              | FAQAT BG
+Obsidian            | obsidian_ops.py               | FAQAT BG
+Kod indeksi         | code_index.py                 | FAQAT BG
+Voiz tanish         | voice_ops.py (transcribe)     | FAQAT BG
+VoiceLab API        | voicelab_tts.py               | FAQAT BG
+Konfiguratsiya      | core/config.py                | FAQAT BG
+Qoidalar            | core/rules.py                 | FAQAT BG
+Xavfsizlik          | core/safety.py                | FAQAT BG
+System monitoring   | system_ops.py (stats/battery) | FAQAT BG
+System audio tinish | system_audio.py               | FAQAT BG (audio qurilma)
+
+================================================================================
+MUHIM ESLATMALAR
+================================================================================
+
+1. UI funksiyalari Windows grafik sessiyasini talab qiladi (Remote Desktop
+   RDP, Tailscale orqali masofaviy boshqaruvda ba'zi funksiyalar ishlamaydi).
+
+2. companion_desktop/companion.py butunlay UI ilova — alohida jarayon
+   sifatida ishga tushiriladi (Tkinter), bot polling bilan birgalikda emas.
+
+3. "Audio qurilma kerak" deb belgilangan funksiyalar (musiqa, TTS, mikrofon)
+   SSH yoki headless rejimda WASAPIdan "virtual audio sink" (masalan VB-Cable)
+   o'rnatilsa BGda ham ishlashi mumkin.
+
+4. screenshot_ops.py va camera_ops.py headless Windows Serverda ishlamaydi,
+   ammo oddiy Windows 10/11 laptop uyqudan uyg'onganda ishlaydi.
+
+5. notepad_ops.py faqat jonli foydalanuvchi sessiyasida ma'noli — bot
+   foydalanuvchi kompyuterida ishlatganda foydali, server rejimda emas.
+
+================================================================================
+   Fayl soni: 32 ta Python moduli tahlil qilindi
+   Jami funksiyalar: ~200+
+   FAQAT UI: ~35 funksiya
+   UI+BG (aralash): ~15 funksiya
+   FAQAT BG: ~150+ funksiya
+================================================================================

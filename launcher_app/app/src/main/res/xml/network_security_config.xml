@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 16 mosligi (prompt 12-bo'lim):
+  - Barcha tashqi (internet) AI so'rovlari HTTPS bo'lishi SHART.
+    Bu tekshiruv kod tarafidan ham qilinadi: OnlineAI => ProviderConfig.validate().
+  - Mahalliy modellar (Ollama / LM Studio) ko'pincha http://192.168.x.x orqali
+    beriladi. Android network config IP-diyapazon bo'yicha ruxsat bera olmasligi
+    uchun cleartext umumiy yoqilgan, lekin Kod tomoni faqat loopback va
+    RFC1918 (mahalliy tarmoq) manzillariga ruxsat beradi - tashqi hostlar uchun
+    HTTPS talab qilinadi.
+  - API kaliti hech qayerda (manifest/resurs/BuildConfig) yozilmaydi.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Foydalanuvchi o'zi kiritgan ishonchsiz root sertifikatlar qabul qilinmaydi. -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

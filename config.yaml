@@ -1,0 +1,153 @@
+active_provider: yuna_backend
+openrouter_model: nvidia/nemotron-3-ultra-550b-a55b:free
+openrouter_router_enabled: true
+openrouter_mode: auto
+openrouter_manual_model: liquid/lfm-3-1.7b:free
+openrouter_router_cooldown: 60
+openrouter_allow_paid: false
+tool_result_limit: 6000
+local_engine_enabled: true
+local_cache_enabled: true
+local_cache_threshold: 0.88
+openrouter_registry:
+- model_id: nvidia/nemotron-3-ultra-550b-a55b:free
+  display_name: Nemotron 3 Ultra 550B (Asosiy)
+  tasks:
+  - chat
+  - reasoning
+  - coding
+  - backup
+  supports_tools: true
+  supports_vision: false
+  context_limit: 1000000
+  priority: 10
+  enabled: true
+  fallback_ids:
+  - particle-ai/particle-1:free
+  - google/gemma-4-31b-it:free
+- model_id: particle-ai/particle-1:free
+  display_name: Particle 1
+  tasks:
+  - chat
+  - fast
+  - coding
+  - reasoning
+  - vision
+  - backup
+  supports_tools: true
+  supports_vision: true
+  context_limit: 1048576
+  priority: 20
+  enabled: true
+  fallback_ids:
+  - nvidia/nemotron-3-ultra-550b-a55b:free
+  - google/gemma-4-31b-it:free
+- model_id: google/gemma-4-31b-it:free
+  display_name: Gemma 4 31B
+  tasks:
+  - chat
+  - fast
+  - vision
+  supports_tools: true
+  supports_vision: true
+  context_limit: 262144
+  priority: 30
+  enabled: true
+  fallback_ids:
+  - particle-ai/particle-1:free
+  - liquid/lfm-3-1.7b:free
+- model_id: nvidia/nemotron-3.5-super-vl:free
+  display_name: Nemotron 3.5 Super VL
+  tasks:
+  - vision
+  - chat
+  - reasoning
+  supports_tools: true
+  supports_vision: true
+  context_limit: 1000000
+  priority: 40
+  enabled: true
+  fallback_ids:
+  - google/gemma-4-31b-it:free
+  - particle-ai/particle-1:free
+- model_id: nvidia/nemotron-3.5-lightning:free
+  display_name: Nemotron 3.5 Lightning
+  tasks:
+  - fast
+  - coding
+  - reasoning
+  supports_tools: true
+  supports_vision: false
+  context_limit: 1000000
+  priority: 50
+  enabled: true
+  fallback_ids:
+  - nvidia/nemotron-3-ultra-550b-a55b:free
+  - liquid/lfm-3-1.7b:free
+- model_id: liquid/lfm-3-1.7b:free
+  display_name: LFM3 1.7B (Tez)
+  tasks:
+  - fast
+  - chat
+  - backup
+  supports_tools: true
+  supports_vision: false
+  context_limit: 262144
+  priority: 60
+  enabled: true
+  fallback_ids:
+  - particle-ai/particle-1:free
+- model_id: recursive/flint-v1.0:free
+  display_name: Flint v1.0 (Zaxira)
+  tasks:
+  - chat
+  - backup
+  supports_tools: true
+  supports_vision: false
+  context_limit: 262144
+  priority: 80
+  enabled: true
+  fallback_ids:
+  - nvidia/nemotron-3-ultra-550b-a55b:free
+  - liquid/lfm-3-1.7b:free
+gemini_model: gemini-2.5-flash
+groq_model: whisper-large-v3
+voice_reply_default: true
+tts_voice: uz-UZ-MadinaNeural
+tts_provider: auto
+tts_speed: 1.0
+tts_volume: 100
+voicelab_voice_id: voice_7b350d91-4e56-4bc3-869c-8cd6ba646c3c
+voicelab_language: uz
+voicelab_model_id: ''
+dangerous_tools:
+- delete_file
+- delete_folder
+- run_terminal_command
+- shutdown_system
+- restart_system
+- close_app
+- obsidian_delete_note
+- sleep_system
+- hibernate_system
+- power_ops
+- lock_workstation
+- logoff_system
+- kill_process
+- connect_wifi
+- delete_memory
+- forget_all_memories
+- git_ops
+- run_project_tests
+- start_dev_server
+- stop_dev_server
+- restart_dev_server
+memory_context_messages: 10
+memory_context_limit: 5
+db_path: memory/agent.db
+camera_stream_interval: 2
+max_tool_rounds: 6
+tool_timeout_seconds: 90
+llm_max_retries: 3
+incoming_files_dir: ~/Desktop/AI-incoming
+companion_character: mehribon

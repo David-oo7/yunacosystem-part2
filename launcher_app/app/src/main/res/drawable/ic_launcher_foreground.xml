@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- "Y" glifi (Yuna) - xavfsiz markaziy hududda (36..72) -->
+    <path
+        android:fillColor="#E9D5FF"
+        android:pathData="M36,34h8l10,20h-8z" />
+    <path
+        android:fillColor="#40C4FF"
+        android:pathData="M72,34h-8L54,54h8z" />
+    <path
+        android:fillColor="#7C4DFF"
+        android:pathData="M50,54h8v20h-8z" />
+    <!-- Neon uchqun -->
+    <path
+        android:fillColor="#40C4FF"
+        android:pathData="M54,22l3,5l-3,5l-3,-5z" />
+</vector>

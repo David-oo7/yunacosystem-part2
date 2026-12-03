@@ -1,0 +1,40 @@
+python-telegram-bot==21.4
+python-dotenv==1.0.1
+# Userbot: shaxsiy akkauntni bot sozlamalaridan ulash (Telethon) va
+# sessiyani shifrlash (cryptography.Fernet).
+telethon>=1.36,<2
+cryptography>=42
+PyYAML==6.0.2
+openai==1.51.0
+# openai 1.51.x va python-telegram-bot 21.4 httpx 0.27.x bilan mos.
+# httpx 0.28'da `proxies` argumenti olib tashlangan va OpenRouter client ishlamaydi.
+httpx==0.27.2
+psutil==6.0.0
+pyautogui==0.9.54
+pygetwindow==0.0.9
+mss==9.0.2
+Pillow==10.4.0
+opencv-python==4.10.0.84
+numpy==1.26.4
+pyaudiowpatch==0.2.12.9   # tizim audio loopback (kompanion musiqani "eshitadi")
+
+# Ovozli javob (tools/tts_ops.py): edge-tts neural o'zbek ovozi (uz-UZ-MadinaNeural).
+# DIQQAT: 7.2.x va undan eski versiyalar Microsoft serveridan 403 oladi
+# ("Invalid response status") - ovozli javob ishlamay qoladi.
+edge-tts>=7.3.1
+# Backend server (server/): Android + Windows uchun yagona REST/WS API.
+# `python -m server` yoki AELIRA_ROLE=server bilan ishga tushiriladi.
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+
+# Ixtiyoriy (bo'lmasa ham ishlaydi, lekin funksiyalar to'liq bo'ladi):
+# Musiqa bo'limi (tools/music_ops.py): YouTube'dan qidirish va audio yuklab olish.
+yt-dlp>=2024.10.7
+# ffmpeg bo'lmasa mp3'ga aylantirib bo'lmaydi (m4a bilan ijro etiladi):
+imageio-ffmpeg>=0.5.1
+pycaw>=20230407
+comtypes>=1.4.1
+screen-brightness-control>=0.22.0
+pyperclip>=1.9.0
+winotify>=1.1.0
+speedtest-cli>=2.1.3
