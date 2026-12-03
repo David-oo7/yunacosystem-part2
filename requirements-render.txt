@@ -1,0 +1,11 @@
+# Render (Linux) uchun yengil to'plam — faqat userbot workeriga kerak.
+# Windows-only paketlar (pycaw, pyaudiowpatch, mss, opencv, pyautogui) bu yerda YO'Q:
+# ular serverda o'rnatilmaydi va kerak ham emas.
+python-telegram-bot==21.4
+telethon>=1.36,<2
+cryptography>=42
+python-dotenv==1.0.1
+PyYAML==6.0.2
+openai==1.51.0
+# openai 1.51.x python-telegram-bot 21.4 bilan httpx 0.27.x da mos ishlaydi.
+httpx==0.27.2

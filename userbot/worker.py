@@ -1,0 +1,198 @@
+"""
+Userbot worker — doimiy serverda (Render va h.k.) userbotni yurgizadi.
+
+Nega alohida jarayon: to'liq `bot/telegram_handler.py` Windows'ga xos
+tool'larni (mss, cv2, pycaw) import qiladi va Linux serverda ko'tarilmaydi.
+Bu worker faqat quyidagilarni bajaradi:
+
+  - `/userbot` va `/sozlamalar` menyusi (`bot/userbot_menu.py`)
+  - Telethon userbot (javoblar, pauza, qoidalar — `userbot/manager.py`)
+  - `/health` HTTP endpoint (Render health check va UptimeRobot uchun)
+
+Ishga tushirish:
+    python -m userbot.worker
+
+Muhim: bir vaqtda laptopdagi bot ham polling qilmasligi kerak (Telegram
+"Conflict" beradi). Serverga o'tkazganda lokal botni to'xtating.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from telegram import Update
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
+
+from bot import userbot_menu
+from core.config import config
+from core.logging_setup import setup_logging
+from userbot import manager
+from userbot import store as userbot_store
+
+setup_logging()
+logger = logging.getLogger(__name__)
+
+STATE = {
+    "started_at": time.time(),
+    "userbot": "starting",  # starting | connected | not_linked | api_missing | owner_missing
+}
+
+
+def _status_payload() -> dict:
+    return {
+        "status": "ok",
+        "worker": True,
+        "userbot": STATE["userbot"],
+        "running": manager.running(),
+        "uptime_seconds": int(time.time() - float(STATE["started_at"])),
+    }
+
+
+class _HealthHandler(BaseHTTPRequestHandler):
+    """UptimeRobot va Render health check uchun javob (sekretsiz)."""
+
+    server_version = "YunaUserbot/1.0"
+
+    def _allowed(self) -> bool:
+        return self.path.split("?", 1)[0] in ("/", "/health", "/healthz")
+
+    def do_GET(self):  # noqa: N802 (http.server API)
+        if not self._allowed():
+            self.send_error(404)
+            return
+        body = json.dumps(_status_payload()).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_HEAD(self):  # noqa: N802
+        if not self._allowed():
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.end_headers()
+
+    def log_message(self, fmt, *args):  # noqa: A003
+        logger.debug("health: " + fmt, *args)
+
+
+def start_health_server() -> ThreadingHTTPServer:
+    port = int(os.getenv("PORT", "").strip() or 10000)
+    server = ThreadingHTTPServer(("0.0.0.0", port), _HealthHandler)
+    threading.Thread(target=server.serve_forever, name="health", daemon=True).start()
+    logger.info("Health server: 0.0.0.0:%s/health", port)
+    return server
+
+
+def _is_owner(update: Update) -> bool:
+    user = update.effective_user
+    return bool(config.owner_id) and user is not None and user.id == config.owner_id
+
+
+def _notify_owner(owner: int, text: str) -> None:
+    """`manager` o'z thread'idan chaqiradi — alohida, qisqa bot sessiyasi."""
+
+    async def _send():
+        from telegram import Bot
+
+        async with Bot(config.telegram_token) as bot:
+            await bot.send_message(chat_id=owner, text=text)
+
+    try:
+        asyncio.run(_send())
+    except Exception:
+        logger.warning("Userbot ogohlantirishini yuborib bo'lmadi")
+
+
+async def _start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update):
+        return
+    await update.message.reply_text(
+        "🟢 Yuna userbot serverda ishlayapti.\n\n"
+        "Akkauntni ulash va sozlamalar: /userbot"
+    )
+
+
+async def _text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update):
+        return
+    handled = await userbot_menu.handle_pending(update, context, update.message.text or "")
+    if not handled:
+        await update.message.reply_text(
+            "Bu server faqat userbot menyusini boshqaradi — /userbot"
+        )
+
+
+async def _post_init(application: Application) -> None:
+    userbot_store.init_db()
+    manager.set_notifier(_notify_owner)
+
+    owner = config.owner_id
+    if not owner:
+        STATE["userbot"] = "owner_missing"
+        logger.critical("OWNER_ID (yoki ALLOWED_USER_IDS) bo'sh — menyu hech kimga ishlamaydi")
+        return
+    if not manager.api_configured():
+        STATE["userbot"] = "api_missing"
+        logger.warning("TG_API_ID/TG_API_HASH yo'q — akkaunt ulash mumkin emas")
+        return
+
+    started = await asyncio.to_thread(manager.start, owner)
+    STATE["userbot"] = "connected" if started else "not_linked"
+    if started:
+        logger.info("Userbot ulandi (owner=%s)", owner)
+    else:
+        logger.info("Userbot hali ulanmagan — /userbot orqali akkauntni ulang")
+
+
+def build_application() -> Application:
+    app = (
+        Application.builder()
+        .token(config.telegram_token)
+        .post_init(_post_init)
+        .build()
+    )
+    app.add_handler(CommandHandler(["start", "help"], _start_command))
+    # /userbot, /sozlamalar va barcha ub_* callback'lari.
+    userbot_menu.register(app)
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, _text_handler))
+    return app
+
+
+def main() -> int:
+    if not config.telegram_token:
+        logger.critical("TELEGRAM_BOT_TOKEN bo'sh — menyuni boshqarib bo'lmaydi")
+        return 1
+
+    server = start_health_server()
+    logger.info(
+        "Userbot worker ishga tushdi (owner=%s, provider=%s)",
+        config.owner_id or "yo'q",
+        config.active_provider,
+    )
+    try:
+        build_application().run_polling(drop_pending_updates=True)
+    finally:
+        manager.stop()
+        server.shutdown()
+        logger.info("Userbot worker to'xtadi")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

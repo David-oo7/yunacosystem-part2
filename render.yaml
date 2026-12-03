@@ -1,0 +1,48 @@
+# Render Blueprint — userbot worker (doimiy jarayon).
+# Render Dashboard -> New -> Blueprint -> shu repo'ni tanlang.
+# `sync: false` bo'lgan qiymatlarni dashboard'da o'zingiz kiritasiz.
+services:
+  - type: web
+    name: yuna-userbot
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: master
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: python -m userbot.worker
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      # --- Telegram bot (menyu) ---
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: OWNER_ID
+        sync: false
+      - key: ALLOWED_USER_IDS
+        sync: false
+      # --- Telethon (my.telegram.org) ---
+      - key: TG_API_ID
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      # Bo'sh qoldirmang: har restartda yangi kalit yaratilsa sessiya ochilmaydi.
+      - key: SESSION_ENCRYPTION_KEY
+        sync: false
+      # --- AI javob yo'li ---
+      - key: YUNA_ACTIVE_PROVIDER
+        value: yuna_backend
+      - key: YUNA_BACKEND_URL
+        value: https://yuna-backend.vercel.app
+      - key: BACKEND_API_KEY
+        sync: false
+      # --- Userbot sozlamalari ---
+      - key: USERBOT_ENABLED
+        value: "1"
+      - key: USERBOT_PAUSE_MINUTES
+        value: "15"
+      - key: YUNA_CLOUD_MODE
+        value: "0"
