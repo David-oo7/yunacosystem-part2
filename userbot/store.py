@@ -8,6 +8,7 @@ Telefon raqami ham shifrlangan holda saqlanadi. Baza - loyihadagi SQLite
 """
 import base64
 import hashlib
+import logging
 import os
 import sqlite3
 import time
@@ -24,6 +25,8 @@ from core.config import BASE_DIR, config
 #   on    - majburan yoqilgan (oq ro'yxat bo'lsa ham javob)
 #   off   - majburan o'chirilgan
 RULE_MODES = ("allow", "deny", "on", "off")
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_SETTINGS = {
     "replies_enabled": 1,
@@ -103,6 +106,30 @@ def init_db():
         pass
 
 
+# ---- Supabase bilan sinxronlash (ixtiyoriy) ----
+
+def _remote_schedule(owner_tg_id: int):
+    """Muhim o'zgarishdan keyin holatni Supabase'ga (fon thread'da) yozadi."""
+    try:
+        from userbot import remote_store
+
+        if remote_store.enabled():
+            remote_store.schedule_save(int(owner_tg_id))
+    except Exception:
+        logger.warning("Supabase sinxronizatsiyasini boshlab bo'lmadi")
+
+
+def _remote_clear(owner_tg_id: int):
+    """Akkaunt uzilganda Supabase'dagi yozuvni ham o'chiradi."""
+    try:
+        from userbot import remote_store
+
+        if remote_store.enabled():
+            remote_store.clear(int(owner_tg_id))
+    except Exception:
+        logger.warning("Supabase yozuvini o'chirib bo'lmadi")
+
+
 # ---- Shifrlash ----
 
 def _fernet_key(raw: str) -> bytes:
@@ -154,6 +181,128 @@ def decrypt(token: str) -> str:
         raise ValueError("Sessiyani ochib bo'lmadi (kalit o'zgargan).") from exc
 
 
+# ---- Snapshot (Supabase uchun) ----
+
+def export_snapshot(owner_tg_id: int) -> dict | None:
+    """Akkaunt, sozlamalar, qoidalar va chat holatini bitta dict qilib qaytaradi.
+
+    Sessiya va telefon allaqachon shifrlangan ustunlar bilan olinadi.
+    """
+    with _db() as conn:
+        row = conn.execute(
+            "SELECT * FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
+        ).fetchone()
+        if row is None:
+            return None
+        account = dict(row)
+        account_id = int(account["id"])
+        settings = conn.execute(
+            "SELECT * FROM userbot_settings WHERE account_id = ?", (account_id,)
+        ).fetchone()
+        rules = conn.execute(
+            "SELECT * FROM userbot_chat_rules WHERE account_id = ?", (account_id,)
+        ).fetchall()
+        states = conn.execute(
+            "SELECT * FROM userbot_chat_state WHERE account_id = ?", (account_id,)
+        ).fetchall()
+    return {
+        "version": 1,
+        "account": account,
+        "settings": dict(settings) if settings else None,
+        "rules": [dict(r) for r in rules],
+        "chat_state": [dict(s) for s in states],
+    }
+
+
+def import_snapshot(owner_tg_id: int, data: dict) -> bool:
+    """Snapshot'ni lokal bazaga yozadi (mavjud yozuvni almashtiradi)."""
+    account = (data or {}).get("account") or {}
+    if not account.get("session_enc"):
+        logger.warning("Snapshot'da sessiya yo'q - tiklanmadi")
+        return False
+
+    with _db() as conn:
+        old = conn.execute(
+            "SELECT id FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
+        ).fetchone()
+        if old:
+            old_id = int(old["id"])
+            conn.execute("DELETE FROM userbot_settings WHERE account_id = ?", (old_id,))
+            conn.execute("DELETE FROM userbot_chat_rules WHERE account_id = ?", (old_id,))
+            conn.execute("DELETE FROM userbot_chat_state WHERE account_id = ?", (old_id,))
+            conn.execute(
+                "DELETE FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
+            )
+        cur = conn.execute(
+            """INSERT INTO userbot_accounts
+                   (owner_tg_id, phone_enc, session_enc, username, status,
+                    connected_at, last_seen_at)
+               VALUES (?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP),
+                       COALESCE(?, CURRENT_TIMESTAMP))""",
+            (
+                int(owner_tg_id),
+                account.get("phone_enc") or "",
+                account.get("session_enc") or "",
+                account.get("username") or "",
+                account.get("status") or "connected",
+                account.get("connected_at"),
+                account.get("last_seen_at"),
+            ),
+        )
+        account_id = int(cur.lastrowid)
+
+        settings = (data or {}).get("settings") or {}
+        conn.execute(
+            """INSERT OR IGNORE INTO userbot_settings
+                   (account_id, replies_enabled, only_private_chats,
+                    pause_minutes_after_my_reply)
+               VALUES (?, ?, ?, ?)""",
+            (
+                account_id,
+                int(settings.get("replies_enabled", DEFAULT_SETTINGS["replies_enabled"])),
+                int(settings.get("only_private_chats", DEFAULT_SETTINGS["only_private_chats"])),
+                int(settings.get(
+                    "pause_minutes_after_my_reply",
+                    DEFAULT_SETTINGS["pause_minutes_after_my_reply"],
+                )),
+            ),
+        )
+
+        for rule in (data or {}).get("rules") or []:
+            try:
+                conn.execute(
+                    "INSERT OR REPLACE INTO userbot_chat_rules "
+                    "(account_id, peer_id, mode, updated_at) VALUES (?, ?, ?, ?)",
+                    (
+                        account_id,
+                        int(rule.get("peer_id")),
+                        str(rule.get("mode")),
+                        rule.get("updated_at"),
+                    ),
+                )
+            except (TypeError, ValueError):
+                continue
+
+        for state in (data or {}).get("chat_state") or []:
+            try:
+                conn.execute(
+                    """INSERT OR REPLACE INTO userbot_chat_state
+                           (account_id, peer_id, paused_until, intro_sent, last_reply_at)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (
+                        account_id,
+                        int(state.get("peer_id")),
+                        float(state.get("paused_until") or 0),
+                        int(state.get("intro_sent") or 0),
+                        float(state.get("last_reply_at") or 0),
+                    ),
+                )
+            except (TypeError, ValueError):
+                continue
+    logger.info("Userbot snapshot'i bazaga tiklandi (owner=%s)", owner_tg_id)
+    return True
+
+
 # ---- Akkauntlar ----
 
 def save_account(owner_tg_id: int, phone: str, session_string: str,
@@ -187,6 +336,7 @@ def save_account(owner_tg_id: int, phone: str, session_string: str,
                 DEFAULT_SETTINGS["pause_minutes_after_my_reply"],
             ),
         )
+    _remote_schedule(owner_tg_id)
     return account_id
 
 
@@ -228,6 +378,7 @@ def delete_account(owner_tg_id: int):
         conn.execute(
             "DELETE FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
         )
+    _remote_clear(owner_tg_id)
 
 
 def set_status(owner_tg_id: int, status: str):

@@ -97,6 +97,8 @@ class Config:
             "0", "false", "no", "off"
         )
         self.userbot_pause_minutes = int(os.getenv("USERBOT_PAUSE_MINUTES", "15") or 15)
+        # Supabase'da userbot sessiyasini saqlash (Render kabi efemer muhitlar uchun).
+        self.userbot_sync_seconds = int(os.getenv("USERBOT_SYNC_SECONDS", "60") or 60)
         _owner = os.getenv("OWNER_ID", "").strip()
         self._owner_id = int(_owner) if _owner.isdigit() else 0
 
@@ -118,6 +120,16 @@ class Config:
             and self.ae_owner_uid
             and (self.supabase_service_role or self.supabase_anon_key)
         )
+
+    @property
+    def userbot_remote_store(self) -> bool:
+        """Sessiya Supabase'da saqlansinmi.
+
+        Faqat `USERBOT_REMOTE_STORE=1` bo'lsa yoqiladi: laptopdagi bot bilan
+        bir vaqtda yozib, sessiyani chalkashtirmasligi uchun sukut bo'yicha o'chiq.
+        """
+        value = os.getenv("USERBOT_REMOTE_STORE", "").strip().lower()
+        return value in ("1", "true", "yes", "on")
 
     @property
     def userbot_available(self) -> bool:

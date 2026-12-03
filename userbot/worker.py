@@ -39,6 +39,7 @@ from bot import userbot_menu
 from core.config import config
 from core.logging_setup import setup_logging
 from userbot import manager
+from userbot import remote_store
 from userbot import store as userbot_store
 
 setup_logging()
@@ -152,10 +153,19 @@ async def _post_init(application: Application) -> None:
         logger.warning("TG_API_ID/TG_API_HASH yo'q — akkaunt ulash mumkin emas")
         return
 
+    # Render kabi efemer fayl tizimida sessiya Supabase'dan tiklanadi.
+    if remote_store.enabled():
+        restored = await asyncio.to_thread(remote_store.restore, owner)
+        logger.info(
+            "Supabase'dan sessiya tiklandi" if restored
+            else "Supabase'da saqlangan sessiya yo'q (yoki lokal akkaunt ustuvor)"
+        )
+
     started = await asyncio.to_thread(manager.start, owner)
     STATE["userbot"] = "connected" if started else "not_linked"
     if started:
         logger.info("Userbot ulandi (owner=%s)", owner)
+        remote_store.start_autosync(owner)
     else:
         logger.info("Userbot hali ulanmagan — /userbot orqali akkauntni ulang")
 

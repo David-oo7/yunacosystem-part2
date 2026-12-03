@@ -39,6 +39,16 @@ services:
         value: https://yuna-backend.vercel.app
       - key: BACKEND_API_KEY
         sync: false
+      # --- Sessiyani Supabase'da saqlash ---
+      # migrations/003_userbot_snapshot.sql ni Supabase'da bir marta ishlating.
+      - key: USERBOT_REMOTE_STORE
+        value: "1"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: AE_OWNER_UID
+        sync: false
       # --- Userbot sozlamalari ---
       - key: USERBOT_ENABLED
         value: "1"
