@@ -1,0 +1,29 @@
+# Render free rejimi 15 daqiqa trafik bo'lmasa servisni uxlatadi va bot
+# xabarlarga javob bermay qoladi. Bu workflow har 5 daqiqada /health ni
+# ping qilib, jarayonni doim uyg'oq ushlab turadi (sekretsiz, tokensiz).
+name: keepalive
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 90 \
+              https://yuna-userbot.onrender.com/health || true)
+            echo "attempt $i -> $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 25
+          done
+          echo "Servis javob bermadi" >&2
+          exit 1
