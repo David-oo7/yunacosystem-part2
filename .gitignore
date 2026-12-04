@@ -73,3 +73,4 @@ memory/security_log.txt
 memory/logs/
 # Kompanionning lokal loglari
 companion_desktop/intruders.log
+secrets/

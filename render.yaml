@@ -41,14 +41,20 @@ services:
         sync: false
       # --- Sessiyani Supabase'da saqlash ---
       # migrations/003_userbot_snapshot.sql ni Supabase'da bir marta ishlating.
+      # Bu qiymatlar Render dashboard'dagi env bilan AYNAN bir xil bo'lishi shart:
+      # blueprint sync faqat shu yerda e'lon qilingan kalitlarni boshqaradi,
+      # `sync: false` qilingan maxfiy qiymatlar dashboard'da tegilmay qoladi.
       - key: USERBOT_REMOTE_STORE
         value: "1"
+      # Maxfiy emas - dashboard bilan bir xil qiymat (sync uni o'chirmaydi).
       - key: SUPABASE_URL
-        sync: false
+        value: https://ynuthroleooveuwfstds.supabase.co
+      # Faqat dashboard'da (maxfiy): blueprint sync o'chirmaydi, qiymati saqlanadi.
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Cloud-xotira uchun owner uid (dashboard bilan bir xil).
       - key: AE_OWNER_UID
-        sync: false
+        value: 8450c0c1-2f8b-4b1e-9c7a-3d1f6a2b8e04
       # --- Userbot sozlamalari ---
       - key: USERBOT_ENABLED
         value: "1"
