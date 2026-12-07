@@ -100,6 +100,30 @@ def start_health_server() -> ThreadingHTTPServer:
     return server
 
 
+def start_keepalive_loop(url: str, interval: int = 600) -> None:
+    """Render free rejimi 15 daqiqa kiruvchi trafik bo'lmasa jarayonni to'xtatadi.
+
+    Bunda bot uxlab qoladi va kelgan xabarlar `drop_pending_updates` bilan
+    yo'qoladi. Shu thread o'zining public `/health` manzilini muntazam
+    chaqirib, servisni doim uyg'oq ushlab turadi (tashqi UptimeRobot shart emas).
+    """
+
+    def _loop() -> None:
+        import urllib.request
+
+        time.sleep(45)  # port/health server ko'tarilib bo'lsin
+        while True:
+            try:
+                with urllib.request.urlopen(url, timeout=30) as resp:
+                    logger.info("keep-alive: %s", getattr(resp, "status", "?"))
+            except Exception as exc:  # noqa: BLE001 (tarmoq xatosi jarayonni o'ldirmasin)
+                logger.warning("keep-alive ping xatosi: %s", exc)
+            time.sleep(interval)
+
+    threading.Thread(target=_loop, name="keepalive", daemon=True).start()
+    logger.info("Keep-alive yoqildi: %s (har %s soniya)", url, interval)
+
+
 def _is_owner(update: Update) -> bool:
     user = update.effective_user
     return bool(config.owner_id) and user is not None and user.id == config.owner_id
@@ -195,6 +219,13 @@ def main() -> int:
         config.owner_id or "yo'q",
         config.active_provider,
     )
+
+    # Uxlab qolmaslik uchun o'z-o'zini ping (Render `RENDER_EXTERNAL_URL` beradi).
+    external = os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    if external:
+        start_keepalive_loop(external.rstrip("/") + "/health")
+    else:
+        logger.info("RENDER_EXTERNAL_URL yo'q — keep-alive o'chirilgan (lokal rejim)")
     try:
         build_application().run_polling(drop_pending_updates=True)
     finally:
