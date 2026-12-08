@@ -165,10 +165,6 @@ BARCHA property va metodlar | [BG] Fayl o'qish/yozish — UI yo'q
 FAYL: core/rules.py
 ─────────────────────────────────────────────────────────
 YUNA_RULES                 | [BG] Matn konstantasi
-PERSONA_WARM               | [BG] Matn konstantasi
-PERSONA_SHOX               | [BG] Matn konstantasi
-persona_block(character)   | [BG] Matn qaytaradi
-character_label(character) | [BG] Matn qaytaradi
 
 FAYL: core/safety.py
 ─────────────────────────────────────────────────────────

@@ -475,24 +475,6 @@ try:
     from core.rules import YUNA_RULES as _RULES
 except Exception:
     _RULES = ""
-try:
-    from core.rules import persona_block as _persona_block
-except Exception:
-    def _persona_block(character):
-        return ""
-try:
-    from core.rules import CHARACTER_LABELS as _CHARACTER_LABELS
-except Exception:
-    _CHARACTER_LABELS = {
-        "assistant": "Oddiy yordamchi",
-        "mehribon": "Mehribon va romantik",
-        "shox": "Sho'x va quvnoq (Rebecca uslubida)",
-    }
-try:
-    from core.rules import character_label as _character_label
-except Exception:
-    def _character_label(character):
-        return _CHARACTER_LABELS.get(character, "Oddiy yordamchi")
 
 CHAT_WINDOW_NOTE = (
     "\n\n# BU SUHBAT OYNASI HAQIDA\n"
@@ -538,26 +520,9 @@ def _reset_provider_cache():
         pass
 
 
-def current_character():
-    """Tanlangan xarakter: 'assistant' yoki 'mehribon'."""
-    try:
-        return _config().companion_character
-    except Exception:
-        return "mehribon"
-
-
-def apply_character(value):
-    try:
-        _config().companion_character = value
-        return True
-    except Exception:
-        return False
-
-
 def chat_system_prompt(plan=None):
-    """Asosiy qoidalar + tanlangan xarakter + suhbat oynasi + hissiyot tegi + smart response."""
-    base = (_RULES + _persona_block(current_character()) + CHAT_WINDOW_NOTE
-            + EMOTION_TAG_NOTE)
+    """Asosiy qoidalar + suhbat oynasi + hissiyot tegi + smart response."""
+    base = _RULES + CHAT_WINDOW_NOTE + EMOTION_TAG_NOTE
     if plan is not None and getattr(plan, "directive", ""):
         base += plan.directive
     return base
@@ -1381,14 +1346,6 @@ class SettingsDialog(QDialog):
             self.provider_box.setCurrentIndex(i)
         form.addRow("AI provider:", self.provider_box)
 
-        self.char_box = QComboBox()
-        for _cval, _cname in _CHARACTER_LABELS.items():
-            self.char_box.addItem(_cname, _cval)
-        ci = self.char_box.findData(current_character())
-        if ci >= 0:
-            self.char_box.setCurrentIndex(ci)
-        form.addRow("Xarakter:", self.char_box)
-
         self.voice_check = QCheckBox("Javoblarni ovozda o'qib bersin")
         self.voice_check.setChecked(self.companion.voice_enabled)
         form.addRow("", self.voice_check)
@@ -1535,7 +1492,6 @@ class SettingsDialog(QDialog):
         key = self._cur()
         set_active_provider(key)
         set_model(key, self.model_edit.text())
-        apply_character(self.char_box.currentData())
         try:
             cfg = _config()
             cfg.tts_voice = self.voice_sel.currentData()
@@ -2368,13 +2324,6 @@ class Companion(QWidget):
     def open_settings(self):
         SettingsDialog(self).exec()
 
-    def set_character(self, value):
-        apply_character(value)
-        lbl = _character_label(value)
-        self.show_bubble("Xarakter: " + lbl)
-        if self.chat_win is not None:
-            self.chat_win._sys("Xarakter almashtirildi: " + lbl)
-
     def show_bubble(self, text):
         text = (text or "").strip()
         if text:
@@ -3177,15 +3126,6 @@ def build_menu(w, tray_mode=False):
     em.setStyleSheet(MENU_CSS)
     for ekey, eval_ in EMOTIONS.items():
         em.addAction(eval_["label"], lambda _=False, k=ekey: w.set_emotion(k))
-    # ---- xarakter rejimi (persona / ohang) ----
-    x = m.addMenu("Xarakter rejimi")
-    x.setStyleSheet(MENU_CSS)
-    for cval, cname in _CHARACTER_LABELS.items():
-        ca = QAction(cname, x)
-        ca.setCheckable(True)
-        ca.setChecked(current_character() == cval)
-        ca.triggered.connect(lambda _=False, v=cval: w.set_character(v))
-        x.addAction(ca)
     m.addSeparator()
     if w.sleeping:
         m.addAction("Uyg'otish").triggered.connect(w.wake)

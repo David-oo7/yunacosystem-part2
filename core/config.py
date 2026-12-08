@@ -168,20 +168,6 @@ class Config:
         self.save()
 
     @property
-    def companion_character(self) -> str:
-        """Kampanion xarakteri: 'assistant', 'mehribon' yoki 'shox'."""
-        val = str(self._data.get("companion_character", "mehribon")).lower()
-        return val if val in ("assistant", "mehribon", "shox") else "mehribon"
-
-    @companion_character.setter
-    def companion_character(self, value: str):
-        value = str(value).lower()
-        self._data["companion_character"] = (
-            value if value in ("assistant", "mehribon", "shox") else "mehribon"
-        )
-        self.save()
-
-    @property
     def openrouter_model(self) -> str:
         return self._data.get("openrouter_model", "openai/gpt-4o-mini")
 

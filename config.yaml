@@ -150,4 +150,3 @@ max_tool_rounds: 6
 tool_timeout_seconds: 90
 llm_max_retries: 3
 incoming_files_dir: ~/Desktop/AI-incoming
-companion_character: mehribon
