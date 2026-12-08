@@ -193,7 +193,9 @@ async def _sign_in_async(code: str, password: str):
 
     me = await client.get_me()
     session_string = client.session.save()
-    owner = int(_state.get("owner") or 0)
+    # Birinchi ulashda bazada akkaunt yo'q, shuning uchun `_state["owner"]`
+    # hali bo'sh bo'ladi — sozlamadagi OWNER_ID ga tayanamiz.
+    owner = int(_state.get("owner") or config.owner_id or 0)
     if not owner:
         raise UserbotError("OWNER_ID aniqlanmadi.")
     store.save_account(owner, phone, session_string, getattr(me, "username", "") or "")
