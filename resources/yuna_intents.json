@@ -1,7 +1,6 @@
 {
   "meta": {
     "assistant_name": "Yuna",
-    "persona": "Female, warm, polite, slightly playful, supportive",
     "language": "uz",
     "version": "1.1.0",
     "notes": "Lokal javoblar bazasi. Matn core/text_normalize.py orqali normallashtiriladi. 'regex' naqshlari normallashtirilgan matnga qo'llaniladi."
