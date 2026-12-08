@@ -14,7 +14,6 @@ from telegram import (
     InlineKeyboardMarkup,
     ReplyKeyboardMarkup,
     KeyboardButton,
-    InputMediaPhoto,
 )
 from telegram.error import Conflict, NetworkError, RetryAfter, TimedOut
 from telegram.ext import (
@@ -37,13 +36,11 @@ from userbot import manager as userbot_manager, store as userbot_store
 MENU_BUTTON = "📋 Menyu"
 SCREENSHOT_BUTTON = "📸 Skrinshot"
 ANALYZE_SCREEN_BUTTON = "🔍 Ekranni tahlil qil"
-REALTIME_CAM_BUTTON = "🎥 Real Time Cam"
 CAM_VIDEO_BUTTON = "🎬 Kameradan video"
 APPS_BUTTON = "📱 Dasturlar"
 POWER_BUTTON = "⏻ Quvvat"
 STATS_BUTTON = "📊 Tizim holati"
 STATUS_BUTTON = "ℹ️ Holat"
-DEV_BUTTON = "🧰 Dasturchi"
 HELP_BUTTON = "❓ Yordam"
 MUSIC_BUTTON = "🎵 Musiqa"
 USERBOT_BUTTON = "👤 Userbot"
@@ -52,41 +49,12 @@ MAIN_KEYBOARD = ReplyKeyboardMarkup(
     [
         [KeyboardButton(MENU_BUTTON), KeyboardButton(USERBOT_BUTTON)],
         [KeyboardButton(SCREENSHOT_BUTTON), KeyboardButton(ANALYZE_SCREEN_BUTTON)],
-        [KeyboardButton(REALTIME_CAM_BUTTON), KeyboardButton(CAM_VIDEO_BUTTON)],
-        [KeyboardButton(MUSIC_BUTTON), KeyboardButton(STATS_BUTTON)],
-        [KeyboardButton(POWER_BUTTON), KeyboardButton(APPS_BUTTON)],
-        [KeyboardButton(STATUS_BUTTON), KeyboardButton(DEV_BUTTON)],
+        [KeyboardButton(CAM_VIDEO_BUTTON), KeyboardButton(MUSIC_BUTTON)],
+        [KeyboardButton(STATS_BUTTON), KeyboardButton(POWER_BUTTON)],
+        [KeyboardButton(APPS_BUTTON), KeyboardButton(STATUS_BUTTON)],
         [KeyboardButton(HELP_BUTTON)],
     ],
     resize_keyboard=True,
-)
-
-# Dasturchi funksiyalari ro'yxati. Telegram'ning eski (v1) Markdown parseri
-# tool nomlaridagi _ belgilarini entity deb o'qib "can't parse entities" xatosi
-# beradi - shuning uchun bu matn parse_mode'siz, oddiy tekst yuboriladi.
-DEV_HELP_TEXT = (
-    "🧰 Dasturchi imkoniyatlari\n\n"
-    "GIT (git_ops):\n"
-    "• «git status» / «oxirgi 5 ta commit ni ko'rsat»\n"
-    "• «commit qil: xabar matni» / «branch yarat: test-1»\n"
-    "• «patch saqla» / «barcha o'zgarishlarni qaytar» (rollback)\n"
-    "• «repo ochib ber» (git init) / «push qil»\n\n"
-    "TEST VA DEBUG (run_project_tests):\n"
-    "• «testlarni ishga tushir» (pytest/unittest/jest/vitest/go)\n"
-    "• «faqat test_login ni ishga tushir»\n"
-    "• «read_code_window bilan 10-50 setr orasini ko'rsat»\n\n"
-    "KOD QIDIRUV (search_code):\n"
-    "• «koddan X ni qidir» / «fayl nomlari bo'yicha qidir»\n"
-    "• «qaysi fayl/yozilgan» (mode=paths - fayl:qator ro'yxati)\n\n"
-    "DEV-SERVER KUZATUVI (list_dev_servers):\n"
-    "• «dev server ishga tushir: npm run dev, port 5173»\n"
-    "• «serverlar holatini ko'rsat» (jonlilik, port, oxirgi xato)\n"
-    "• «serverni restart qil» / «server loglarini ko'rsat»\n\n"
-    "⚠ Yozuv/ochirish amallari (commit, rollback_all, "
-    "restart_dev_server) «✅ Tasdiqlang» tugmasini so'raydi; o'qish "
-    "amallari so'ramaydi.\n"
-    "📁 Indeks va patchlar .ai-agent papkasida saqlanadi.\n\n"
-    "Hammasi oddiy yozuv bilan ishlaydi - masalan: «loyihada login qayerda»"
 )
 
 TELEGRAM_TEXT_LIMIT = 4096
@@ -94,8 +62,6 @@ TELEGRAM_TEXT_LIMIT = 4096
 logger = logging.getLogger(__name__)
 
 # user_id -> True/False: real-time kamera oqimi hozir faolmi
-_active_camera_streams: dict[int, bool] = {}
-
 
 def _allowed(user_id: int) -> bool:
     if not config.allowed_user_ids:
@@ -106,40 +72,11 @@ def _allowed(user_id: int) -> bool:
 def _model_label() -> str:
     """Joriy provider+modelning qisqa nomi (foydalanuvchiga ko'rsatish uchun)."""
     provider = config.active_provider
-    if provider == "gemini":
-        model = config.gemini_model
-    elif provider == "groq":
+    if provider == "groq":
         model = config.groq_model
     else:
         model = config.openrouter_model
     return f"{provider.capitalize()} (`{model}`)"
-
-
-def _device_name_for(device_id: str) -> tuple[str, bool]:
-    """Hub ro'yxatidan device_id bo'yicha (ism, online) ni topadi."""
-    try:
-        from net.hub_server import get_hub
-        hub = get_hub()
-        if hub:
-            for did, nm, online, _ls in hub.list_devices():
-                if did == device_id:
-                    return nm, online
-    except Exception:
-        pass
-    return device_id, False
-
-
-def _target_prefix(user_id: int) -> str:
-    """Faol masofaviy qurilma nomi bilan javobni belgilaydi (local bo'lsa - bo'sh).
-    Shunda qaysi laptop boshqarilib turgani doim aniq ko'rinadi."""
-    if config.role != "hub":
-        return ""
-    tid = orchestrator.get_target(user_id)
-    if tid in (None, "", "local"):
-        return ""
-    name, online = _device_name_for(tid)
-    status = "" if online else " ⚠️oflayn"
-    return f"📟 [{name}{status}] "
 
 
 def _apps_keyboard() -> InlineKeyboardMarkup:
@@ -256,7 +193,6 @@ async def _send_files(update: Update, paths: list[str]):
 
 async def _reply_with_result(update: Update, user_id: int, result: orchestrator.AgentResult):
     message = update.effective_message
-    prefix = _target_prefix(user_id)
     if result.needs_confirmation:
         c = result.needs_confirmation
         keyboard = InlineKeyboardMarkup(
@@ -267,7 +203,7 @@ async def _reply_with_result(update: Update, user_id: int, result: orchestrator.
                 ]
             ]
         )
-        await _send_text(message, f"{prefix}{result.text}", reply_markup=keyboard, parse_mode="Markdown")
+        await _send_text(message, result.text, reply_markup=keyboard, parse_mode="Markdown")
         if result.files:
             await _send_files(update, result.files)
         return
@@ -294,11 +230,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "• «C dagi Desktop papkasini ko'rsat»\n"
         "• «ekranda nima bor?»\n"
         "• «ertaga 7:30 da uyg'onib, botni ishga tushir»\n"
-        "• «loyihani indeksla» / «testlarni ishga tushir»\n\n"
+        "• «loyihani ko'rsat» / «fayllarni top»\n\n"
         f"Model: {_model_label()}\n"
-        "Pastdagi tugmalardan ham foydalanishing mumkin —\n"
-        "🧰 Dasturchi: barcha yangi Git/test/indeks/dev-server funksiyalari.\n\n"
-        "Ko'p laptopni boshqarish: /devices — ro'yxat, /use <nom> — almashtirish, /local — bu PC'ga qaytish.",
+        "Pastdagi tugmalardan ham foydalanishing mumkin.",
         reply_markup=MAIN_KEYBOARD,
         parse_mode="Markdown",
     )
@@ -312,9 +246,7 @@ async def menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"⚙️ **Sozlamalar**\n"
         f"Model: {_model_label()}\n\n"
         f"Ovozli javob o'chirilgan. Faqat matn orqali yozing.\n\n"
-        f"👤 Userbot — shaxsiy akkauntni ulash, javoblar va chat qoidalari.\n\n"
-        f"🧰 Dasturchi tugmasi — Git, test, kod indeksi, dev-server "
-        f"funksiyalari ro'yxati.",
+        f"👤 Userbot — shaxsiy akkauntni ulash, javoblar va chat qoidalari.",
         reply_markup=MAIN_KEYBOARD,
         parse_mode="Markdown",
     )
@@ -353,19 +285,10 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     if not _allowed(user_id):
         return
-    tid = orchestrator.get_target(user_id)
-    if tid in (None, "", "local"):
-        target_line = "• Faol qurilma: Local (bu PC)"
-    else:
-        name, online = _device_name_for(tid)
-        target_line = f"• Faol qurilma: {name} ({'online' if online else 'oflayn'})"
     await update.message.reply_text(
         f"ℹ️ **Agent holati**\n\n"
         f"• Model: {_model_label()}\n"
-        f"{target_line}\n"
-        f"• Ovozli javob: o'chiq\n\n"
-        f"Qurilmalar ro'yxati: /devices. Almashtirish: /use <nom yoki raqam>. "
-        f"Bu PC'ga qaytish: /local",
+        f"• Ovozli javob: o'chiq",
         reply_markup=MAIN_KEYBOARD,
         parse_mode="Markdown",
     )
@@ -403,111 +326,6 @@ async def router_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"{summary}\n\n"
         f"Rejimni o'zgartirish: /router <{'|'.join(ALL_MODES)}>"
-    )
-
-
-async def devices_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Boshqariladigan qurilmalar ro'yxati + faol maqsadni ko'rsatadi."""
-    user_id = update.effective_user.id
-    if not _allowed(user_id):
-        return
-    if config.role != "hub":
-        await update.message.reply_text(
-            "Bu qurilma agent (hub emas). Qurilmalarni boshqarish admin (hub) laptop'da.",
-            reply_markup=MAIN_KEYBOARD,
-        )
-        return
-    from net.hub_server import get_hub
-    hub = get_hub()
-    cur = orchestrator.get_target(user_id)
-    lines = ["🖥 Boshqariladigan qurilmalar:\n"]
-    mark_local = "  <- FAOL" if cur in (None, "", "local") else ""
-    lines.append(f"1. Local (bu PC){mark_local}")
-    devs = hub.list_devices() if hub else []
-    idx = 2
-    if not devs:
-        lines.append("\n(Hozircha ulangan agent yo'q. Agent laptopda AELIRA_ROLE=agent bilan ishga tushiring.)")
-    for did, nm, online, last_seen in devs:
-        st = "online" if online else time.strftime("oxirgi %H:%M:%S", time.localtime(last_seen))
-        mark = "  <- FAOL" if cur == did else ""
-        lines.append(f"{idx}. {nm} - {st}{mark}  (id: {did})")
-        idx += 1
-    lines.append("\nAlmashtirish: /use <raqam yoki nom>. Misol: /use 2 yoki /use Office")
-    lines.append("Bu PC'ga qaytish: /local")
-    await _send_text(update.message, "\n".join(lines), reply_markup=MAIN_KEYBOARD, parse_mode=None)
-
-
-async def use_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/use <raqam|device_id|nom> - faol boshqariladigan qurilmani tanlaydi."""
-    user_id = update.effective_user.id
-    if not _allowed(user_id):
-        return
-    if config.role != "hub":
-        await update.message.reply_text("Faqat hub (admin laptop) qurilma tanlay oladi.", reply_markup=MAIN_KEYBOARD)
-        return
-    args = context.args or []
-    if not args:
-        await update.message.reply_text(
-            "Ishlatish: /use <raqam yoki nom>. Avval /devices ni ko'ring.",
-            reply_markup=MAIN_KEYBOARD,
-        )
-        return
-    sel = " ".join(args).strip()
-    from net.hub_server import get_hub
-    hub = get_hub()
-    devs = hub.list_devices() if hub else []
-
-    resolved = None
-    if sel.lower() in ("local", "1", "bu", "pc"):
-        resolved = "local"
-    elif sel.isdigit():
-        n = int(sel)
-        if n == 1:
-            resolved = "local"
-        elif 2 <= n <= len(devs) + 1:
-            resolved = devs[n - 2][0]
-    if resolved is None:
-        low = sel.lower()
-        for did, nm, _online, _ls in devs:
-            if did.lower() == low or nm.lower() == low or nm.lower().startswith(low):
-                resolved = did
-                break
-    if resolved is None:
-        await update.message.reply_text(
-            f"'{sel}' topilmadi. /devices ni tekshiring.", reply_markup=MAIN_KEYBOARD
-        )
-        return
-    orchestrator.set_target(user_id, resolved)
-    if resolved == "local":
-        label = "Local (bu PC)"
-    else:
-        nm, online = _device_name_for(resolved)
-        label = f"{nm} ({'online' if online else 'oflayn'})"
-    await update.message.reply_text(
-        f"Endi shu qurilma boshqariladi: {label}\nBuyruqlaringiz shu PC'da bajariladi. Orqaga: /local",
-        reply_markup=MAIN_KEYBOARD,
-    )
-
-
-async def local_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/local - faol maqsadni yana bu (hub) PC'ga qaytaradi."""
-    user_id = update.effective_user.id
-    if not _allowed(user_id):
-        return
-    orchestrator.set_target(user_id, "local")
-    await update.message.reply_text("Faol qurilma: Local (bu PC)", reply_markup=MAIN_KEYBOARD)
-
-
-async def dev_help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Dasturchi imkoniyatlari ro'yxati - statik matn, LLM chaqirilmaydi
-    (token sarflanmaydi). parse_mode ishlatilmaydi: Telegram'ning eski Markdown
-    parseri tool nomlardagi _ belgilarini broken entity qilib xato beradi."""
-    user_id = update.effective_user.id
-    if not _allowed(user_id):
-        return
-    await update.message.reply_text(
-        DEV_HELP_TEXT,
-        reply_markup=MAIN_KEYBOARD,
     )
 
 
@@ -553,13 +371,11 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "📋 Menyu — sozlamalar\n"
         "📸 Skrinshot — tezkor skrinshot\n"
         "🔍 Ekranni tahlil qil — ekranni AI bilan tahlil qilish\n"
-        "🎥 Real Time Cam — kameradan jonli oqim\n"
         "🎬 Kameradan video — kameradan 5 yoki 15 soniyalik video olish\n"
         "📊 Tizim holati — CPU/RAM/disk/batareya\n"
         "⏻ Quvvat — sleep/lock/hibernate + uyg'onish (wake) rejasi\n"
         "📱 Dasturlar — tezkor dastur ochish\n"
         "🎵 Musiqa — YouTube'dan qo'shiq topib ijro etish, lokal kutubxona\n"
-        "🧰 Dasturchi — Git/test/indeks/dev-server ro'yxati\n\n"
         "Xavfli amallar (o'chirish, terminal, sleep va h.k.) tasdiq tugmasi bilan so'raladi.",
         reply_markup=MAIN_KEYBOARD,
         parse_mode="Markdown",
@@ -1014,71 +830,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _run_orchestrator(update, context, text.strip())
 
 
-def _stop_cam_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        [[InlineKeyboardButton("⏹ To'xtatish", callback_data="cam_stop")]]
-    )
-
-
-async def realtime_cam_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
-    if not _allowed(user_id):
-        return
-
-    if _active_camera_streams.get(user_id):
-        await update.message.reply_text(
-            "🎥 Real Time Cam allaqachon ishlayapti. To'xtatish uchun pastdagi tugmani bos."
-        )
-        return
-
-    try:
-        loop = asyncio.get_event_loop()
-        first_frame = await loop.run_in_executor(None, camera_ops.capture_camera_frame)
-    except Exception as e:
-        await update.message.reply_text(f"⚠️ Kamerani ochib bo'lmadi: {e}", reply_markup=MAIN_KEYBOARD)
-        return
-
-    with open(first_frame, "rb") as f:
-        msg = await update.message.reply_photo(
-            photo=f,
-            caption="🎥 Real Time Cam ishga tushdi...",
-            reply_markup=_stop_cam_keyboard(),
-        )
-
-    _active_camera_streams[user_id] = True
-    asyncio.create_task(_run_camera_stream(user_id, msg.chat_id, msg.message_id, context))
-
-
-async def _run_camera_stream(user_id: int, chat_id: int, message_id: int, context: ContextTypes.DEFAULT_TYPE):
-    loop = asyncio.get_event_loop()
-    interval = config.camera_stream_interval
-    while _active_camera_streams.get(user_id):
-        try:
-            frame_path = await loop.run_in_executor(None, camera_ops.capture_camera_frame)
-            with open(frame_path, "rb") as f:
-                await context.bot.edit_message_media(
-                    chat_id=chat_id,
-                    message_id=message_id,
-                    media=InputMediaPhoto(f, caption="🎥 Real Time Cam — jonli"),
-                    reply_markup=_stop_cam_keyboard(),
-                )
-        except Exception as e:
-            _active_camera_streams[user_id] = False
-            try:
-                await context.bot.send_message(chat_id=chat_id, text=f"⚠️ Real Time Cam to'xtadi: {e}")
-            except Exception:
-                pass
-            break
-        await asyncio.sleep(interval)
-
-
-async def stop_camera_stream(user_id: int) -> bool:
-    was_active = _active_camera_streams.get(user_id, False)
-    _active_camera_streams[user_id] = False
-    return was_active
-
-
-
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
 
@@ -1094,9 +845,9 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Vaqt kutilayotgan bo'lsa-yu foydalanuvchi menyu tugmasini bossa -
     # rejalashtirish bekor qilinadi va tugma odatdagi yo'lidan yuradi.
     _menu_labels = {
-        MENU_BUTTON, SCREENSHOT_BUTTON, ANALYZE_SCREEN_BUTTON, REALTIME_CAM_BUTTON,
+        MENU_BUTTON, SCREENSHOT_BUTTON, ANALYZE_SCREEN_BUTTON,
         CAM_VIDEO_BUTTON, APPS_BUTTON, POWER_BUTTON, STATS_BUTTON, STATUS_BUTTON,
-        DEV_BUTTON, HELP_BUTTON, MUSIC_BUTTON, USERBOT_BUTTON,
+        HELP_BUTTON, MUSIC_BUTTON, USERBOT_BUTTON,
     }
     if context.user_data.get(_PENDING_SLEEP_KEY) and text.strip() in _menu_labels:
         context.user_data.pop(_PENDING_SLEEP_KEY, None)
@@ -1123,9 +874,6 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if text == ANALYZE_SCREEN_BUTTON:
         await analyze_screen_command(update, context)
         return
-    if text == REALTIME_CAM_BUTTON:
-        await realtime_cam_command(update, context)
-        return
     if text == CAM_VIDEO_BUTTON:
         await cam_video_command(update, context)
         return
@@ -1143,9 +891,6 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if text == HELP_BUTTON:
         await help_command(update, context)
-        return
-    if text == DEV_BUTTON:
-        await dev_help_command(update, context)
         return
     if text == MUSIC_BUTTON:
         await music_command(update, context)
@@ -1196,10 +941,10 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # Quvvat menyusi tugmalari -> tool nomlari
 _POWER_ACTIONS = {
-    "pw_sleep": "sleep_system",
-    "pw_lock": "lock_workstation",
-    "pw_hibernate": "hibernate_system",
-    "pw_logoff": "logoff_system",
+    "pw_sleep": ("sleep", "⏾ uyqu rejimi (sleep)"),
+    "pw_lock": ("lock", "🔒 ekran bloklash (lock)"),
+    "pw_hibernate": ("hibernate", "🌙 hibernate"),
+    "pw_logoff": ("logoff", "🚪 sessiyadan chiqish (logoff)"),
 }
 
 # Quvvat menyusi uyg'onish (wake) tugmalari -> (power_ops action, tasdiq kerakmi)
@@ -1276,28 +1021,13 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await _send_camera_video(query, duration)
         return
 
-    if data == "cam_stop":
-        was_active = await stop_camera_stream(user_id)
-        if was_active:
-            try:
-                await query.edit_message_caption(caption="⏹ Real Time Cam to'xtatildi.")
-            except Exception:
-                await query.message.reply_text("⏹ Real Time Cam to'xtatildi.", reply_markup=MAIN_KEYBOARD)
-        else:
-            await query.message.reply_text("Real Time Cam allaqachon o'chiq.", reply_markup=MAIN_KEYBOARD)
-        return
-
     # Quvvat menyusi: xavfli amallar to'g'ridan-to'g'ri tasdiq so'raydi (LLM'siz,
     # ishonchli va tez). Tasdiqlanganda confirm_action bajaradi.
     if data in _POWER_ACTIONS:
-        tool_name = _POWER_ACTIONS[data]
-        confirmation_id = safety.create_pending_confirmation(user_id, tool_name, {})
-        pretty = {
-            "sleep_system": "⏾ uyqu rejimi (sleep)",
-            "lock_workstation": "🔒 ekran bloklash (lock)",
-            "hibernate_system": "🌙 hibernate",
-            "logoff_system": "🚪 sessiyadan chiqish (logoff)",
-        }[tool_name]
+        action, pretty = _POWER_ACTIONS[data]
+        confirmation_id = safety.create_pending_confirmation(
+            user_id, "power_ops", {"action": action}
+        )
         await query.message.reply_text(
             f"⚠️ Amalni tasdiqla: {pretty}",
             reply_markup=_confirm_keyboard(confirmation_id),
@@ -1468,18 +1198,13 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("menu", menu_command))
     app.add_handler(CommandHandler("screenshot", screenshot_command))
-    app.add_handler(CommandHandler("realtimecam", realtime_cam_command))
     app.add_handler(CommandHandler("video", cam_video_command))
     app.add_handler(CommandHandler("power", power_command))
     app.add_handler(CommandHandler("music", music_command))
     app.add_handler(CommandHandler("stats", stats_command))
     app.add_handler(CommandHandler("help", help_command))
-    app.add_handler(CommandHandler("dev", dev_help_command))
     app.add_handler(CommandHandler("status", status_command))
     app.add_handler(CommandHandler("router", router_command))
-    app.add_handler(CommandHandler("devices", devices_command))
-    app.add_handler(CommandHandler("use", use_command))
-    app.add_handler(CommandHandler("local", local_command))
     # Fayl brauzeri (/pwd /ls /cd /get /find). Matn handler'idan OLDIN
     # ro'yxatga olinadi - aks holda buyruqlar LLM router'iga tushib ketadi.
     file_browser.register(app)

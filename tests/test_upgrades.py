@@ -318,27 +318,6 @@ class TestWindowOps:
 
 
 # ============================================================
-#                  NETWORK OPS TESTLARI
-# ============================================================
-
-class TestNetworkOps:
-    """Tarmoq amallari testlari."""
-
-    def test_get_network_info(self):
-        from tools.network_ops import get_network_info
-
-        result = get_network_info()
-        assert isinstance(result, str)
-        assert len(result) > 10
-
-    def test_ping_host(self):
-        from tools.network_ops import ping_host
-
-        result = ping_host("127.0.0.1", count=1)
-        assert isinstance(result, str)
-
-
-# ============================================================
 #                  FILE OPS TESTLARI
 # ============================================================
 

@@ -1,7 +1,7 @@
 """
 Tests for core.orchestrator:
 - _build_messages: context limit, memory injection, mobile prompt injection, long message trimming
-- _select_tools: regex dynamic routing, core tools fallback, dev tool stickiness
+- _select_tools: regex dynamic routing, core tools fallback
 - AgentResult dataclass
 - _merge_tools: merging dynamic tool calls
 - confirm_action: approved and rejected flows
@@ -13,8 +13,6 @@ from core.orchestrator import (
     _build_messages,
     _select_tools,
     _merge_tools,
-    _apply_sticky_tools,
-    _update_sticky_tools,
     _CORE_TOOLS,
     confirm_action,
 )
@@ -78,25 +76,6 @@ class TestOrchestratorToolRouting(unittest.TestCase):
         for core_name in _CORE_TOOLS:
             self.assertIn(core_name, names)
 
-    def test_select_tools_git_keyword(self):
-        tools = _select_tools("Iltimos oxirgi commitlarni git log bilan ko'rsat")
-        names = {t["function"]["name"] for t in tools}
-        self.assertIn("git_ops", names)
-        self.assertIn("git_status", names)
-
-    def test_select_tools_dev_server(self):
-        tools = _select_tools("dev server loglarini ko'rsatib bering")
-        names = {t["function"]["name"] for t in tools}
-        self.assertIn("read_dev_server_log", names)
-
-    def test_sticky_tools_mechanism(self):
-        user_id = 999
-        _update_sticky_tools(user_id, {"git_ops", "git_status"})
-        base_tools = {"find_file"}
-        sticky_names = _apply_sticky_tools(user_id, base_tools)
-        self.assertIn("git_ops", sticky_names)
-        self.assertIn("git_status", sticky_names)
-        self.assertIn("find_file", sticky_names)
 
 
 class TestOrchestratorActions(unittest.TestCase):

@@ -172,15 +172,6 @@ class TestOrchestratorIntegration(unittest.TestCase):
         self.assertEqual(result.text, "Salom!")
         self.assertEqual(result.source, "local")
 
-    @patch("core.orchestrator._handle_local", return_value=None)
-    @patch("core.orchestrator.local_cache")
-    @patch("core.orchestrator.db")
-    def test_cache_hit_skips_llm(self, mock_db, mock_cache, _mock_local):
-        mock_cache.should_cache_query.return_value = True
-        mock_cache.lookup.return_value = "Keshdagi javob"
-        result = process_message(1, "Python nima?")
-        self.assertEqual(result.text, "Keshdagi javob")
-        self.assertEqual(result.source, "cache")
 
 
 if __name__ == "__main__":

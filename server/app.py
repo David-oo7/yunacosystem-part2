@@ -5,7 +5,6 @@ Bir jarayonda:
   - REST API (`/api/v1/...`) — Android launcher va Windows kompanion uchun.
   - WebSocket (`/ws/chat`) — real-time suhbat.
   - Telegram bot — server ishga tushganda avtomatik (polling yoki webhook).
-  - Hub socket server (8790) — boshqa Windows agent'larni boshqarish.
 
 Ishga tushirish:
     python -m server
@@ -178,36 +177,19 @@ async def lifespan(app: FastAPI):
         logger.exception("Ma'lumotlar bazasini tayyorlab bo'lmadi")
 
     bot_runner = None
-    hub = None
     if not config.cloud_mode:
-        # 1) Boshqa Windows agent'larni qabul qiluvchi hub socket.
-        try:
-            from net.hub_server import Hub, set_hub
-
-            hub = Hub()
-            hub.start_in_thread()
-            set_hub(hub)
-        except Exception:
-            logger.exception("Hub socket server ishga tushmadi (API baribir ishlaydi)")
-            hub = None
-        # 2) Telegram bot — server bilan birga.
+        # Telegram bot — server bilan birga.
         from server.bot_runner import BotRunner
 
         bot_runner = BotRunner()
         await bot_runner.start()
 
     app.state.bot_runner = bot_runner
-    app.state.hub = hub
     try:
         yield
     finally:
         if bot_runner is not None:
             await bot_runner.stop()
-        if hub is not None:
-            try:
-                hub.stop()
-            except Exception:
-                logger.exception("Hub'ni to'xtatishda xato")
 
 
 def create_app() -> FastAPI:
@@ -339,13 +321,6 @@ def create_app() -> FastAPI:
         uid = _resolve_user(user_id)
         messages = await asyncio.to_thread(service.history, uid, limit)
         return {"user_id": uid, "messages": messages}
-
-    @application.get(
-        "/api/v1/devices",
-        dependencies=[Depends(require_api_key)],
-    )
-    def devices():
-        return {"devices": service.devices()}
 
     @application.api_route(
         "/api/v1/cron/memory-rollup",

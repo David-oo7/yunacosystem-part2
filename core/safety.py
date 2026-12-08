@@ -18,7 +18,6 @@ CONFIRMATION_TTL = 600
 # Core'dan tashqaridagi modullardan o'qiladi - ularni import qilib siklik
 # bog'lanish yaratmaslik uchun bu ro'yxat shu yerda ushlab turiladi.
 _READONLY_ACTIONS: dict[str, set[str]] = {
-    "git_ops": {"branch_list", "show", "remote", "stash_list", "patch_list", "patch_save", "tag_list"},
     # power_ops: holat/reja ko'rish va imkoniyatlarni tekshirish tasdiq so'lamaydi,
     # uyg'onish rejasi/yaratish/o'chirish va quvvat amallari so'raydi.
     "power_ops": {"status", "wake_plan", "wake_capabilities"},
@@ -34,12 +33,8 @@ def _cleanup_expired():
 
 
 def is_dangerous(tool_name: str, arguments: dict | None = None) -> bool:
-    """Tool xavflimi - ba'zi action-based tool'larda faqat yozuvchi amallar.
-
-    Masalan git_ops(action='show') tasdiq talab qilmaydi, lekin
-    git_ops(action='commit') talab qiladi. Shu orqali biz xavfsiz
-    o'qish amallarini alohida tool sxemalari sifatida yuborishimiz shart emas
-    (har bir qo'shimcha sxema - qo'shimcha token).
+    """Tool xavflimi - ba'zi action-based tool'larda faqat yozuvchi amallar
+    tasdiq talab qiladi (masalan power_ops(action='status')).
     """
     if tool_name not in config.dangerous_tools:
         return False

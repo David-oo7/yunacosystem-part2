@@ -5,7 +5,7 @@ Rejadan § 13 (TEST REJASI) bo'yicha barcha mezonlarni tekshiradi.
 from __future__ import annotations
 
 import logging
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
 
@@ -382,12 +382,17 @@ class TestRouterAndFallback:
 class TestFactoryIntegration:
     def test_clear_provider_cache_and_mode_switch(self):
         from providers import factory
+        from core.config import config
 
         factory.clear_provider_cache()
-        prov = factory.get_active_provider()
-        assert isinstance(prov, ModelRouter)
-        res = factory.set_router_mode("coding")
-        assert "coding" in res
-        summary = factory.get_router_summary()
-        assert "Rejim: coding" in summary
+        # Router faqat OpenRouter providerida ishlaydi; config esa boshqa
+        # providerga sozlangan bo'lishi mumkin - test uchun majburan tanlaymiz.
+        with patch.object(type(config), "active_provider",
+                          new_callable=PropertyMock, return_value="openrouter"):
+            prov = factory.get_active_provider()
+            assert isinstance(prov, ModelRouter)
+            res = factory.set_router_mode("coding")
+            assert "coding" in res
+            summary = factory.get_router_summary()
+            assert "Rejim: coding" in summary
         factory.clear_provider_cache()

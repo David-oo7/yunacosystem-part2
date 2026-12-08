@@ -33,23 +33,15 @@ class Config:
             int(x.strip()) for x in allowed.split(",") if x.strip().isdigit()
         }
 
-        # ---- Ko'p mashinali (hub + agent) konfiguratsiyasi ----
-        # role: 'hub' (admin laptop - Telegram + LLM + boshqaruv),
-        #       'agent' (boshqa laptoplar - faqat hub buyruqlarini bajaradi),
+        # ---- Rol ----
+        # role: 'hub' (shu kompyuterda Telegram + LLM + mahalliy tool'lar),
         #       'server' (bitta backend: REST/WS API + Telegram bot).
         _role = os.getenv("AELIRA_ROLE", "hub").strip().lower()
-        self.role = _role if _role in ("hub", "agent", "server") else "hub"
+        self.role = _role if _role in ("hub", "server") else "hub"
         # Usbuni (hostname) fallback sifatida hisob qilamiz.
         _hostname = socket.gethostname()
         self.device_id = os.getenv("DEVICE_ID", "").strip() or _hostname
         self.device_name = os.getenv("DEVICE_NAME", "").strip() or _hostname
-        # Agent hub'ga ulanadigan manzil (admin laptop Tailscale 100.x IP si).
-        self.hub_host = os.getenv("HUB_HOST", "").strip()
-        self.hub_port = int(os.getenv("HUB_PORT", "8790") or 8790)
-        # Hub va agent o'rtasidagi umumiy maxfiy kalit (majburiy).
-        self.agent_token = os.getenv("AGENT_TOKEN", "").strip()
-        # Hub qaysi interfeysda tinglaydi (standart: barcha interfeyslar).
-        self.hub_bind = os.getenv("HUB_BIND", "0.0.0.0").strip() or "0.0.0.0"
 
         # ---- Supabase (bitta bulut DB: Android + laptop + bot) ----
         # To'liq sozlangan bo'lsa memory/db.py cloud backend'ga o'tadi;
@@ -151,7 +143,7 @@ class Config:
 
     @property
     def active_provider(self) -> str:
-        """Asosiy LLM provider: 'openrouter' (standart), 'gemini', 'groq' yoki 'yuna_backend'.
+        """Asosiy LLM provider: 'openrouter' (standart), 'groq' yoki 'yuna_backend'.
 
         Muhit o'zgaruvchisi ustuvor: `YUNA_ACTIVE_PROVIDER=yuna_backend` qo'yilsa,
         shu mashina bulutdagi backend'ga ulanadi. Bu env Vercel'ga yuborilmaydi,
@@ -511,7 +503,7 @@ class Config:
     @property
     def backend_api_key(self) -> str:
         """API kaliti. Bo'sh bo'lsa API ochiq (faqat lokal ishlatish uchun)."""
-        return (os.getenv("BACKEND_API_KEY", "") or self.agent_token).strip()
+        return os.getenv("BACKEND_API_KEY", "").strip()
 
     @property
     def backend_default_user_id(self) -> int:
@@ -566,21 +558,6 @@ class Config:
         if value in ("0", "false", "no", "off"):
             return False
         return bool(os.getenv("VERCEL"))
-
-    # ---- Obsidian integratsiyasi ----
-
-    @property
-    def obsidian_vault_path(self) -> str:
-        """Obsidian Vault'ning absolute yo'li. .env dagi OBSIDIAN_VAULT_PATH dan
-        olinadi. Har safar .env qayta o'qiladi (path'ni qayta ishga tushirmasdan
-        o'zgartirish mumkin bo'lishi uchun)."""
-        load_dotenv(BASE_DIR / ".env", override=True)
-        return os.getenv("OBSIDIAN_VAULT_PATH", "").strip()
-
-    @property
-    def obsidian_daily_notes_folder(self) -> str:
-        load_dotenv(BASE_DIR / ".env", override=True)
-        return os.getenv("OBSIDIAN_DAILY_NOTES_FOLDER", "Daily Notes").strip()
 
     # ---- Musiqa kutubxonasi (tools/music_ops.py) ----
 

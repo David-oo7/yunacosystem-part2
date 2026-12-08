@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools import tts_ops, voicelab_tts  # noqa: E402
+from tools import voicelab_tts  # noqa: E402
 
 
 def _wav_bytes(seconds: float = 0.1, rate: int = 24000) -> bytes:
@@ -191,65 +191,6 @@ class TestSynthesizeToFile(unittest.TestCase):
                     "Salom", out, api_key="", voice_id="voice_x")
         self.assertIn("VOICELAB_API_KEY", str(ctx.exception))
         synth.assert_not_called()
-
-
-class TestTtsOpsIntegration(unittest.TestCase):
-    """tts_ops: VoiceLab -> edge-tts zaxira zanjiri."""
-
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.mp3 = os.path.join(self.dir, "out.mp3")
-
-    def tearDown(self):
-        for f in Path(self.dir).glob("*"):
-            f.unlink(missing_ok=True)
-        os.rmdir(self.dir)
-
-    def test_voicelab_primary_returns_wav(self):
-        def fake_vl(text, output_path):
-            target = str(Path(output_path).with_suffix(".wav"))
-            Path(target).write_bytes(_wav_bytes())
-            return target
-
-        with patch.object(tts_ops, "_voicelab_enabled", return_value=True), \
-             patch.object(tts_ops, "_run_voicelab", side_effect=fake_vl), \
-             patch.object(tts_ops, "_run_edge_tts") as edge:
-            got = tts_ops.synthesize_to_file("Salom", self.mp3)
-
-        self.assertTrue(got.endswith(".wav"), got)
-        self.assertTrue(Path(got).is_file())
-        self.assertFalse(Path(self.mp3).exists())
-        edge.assert_not_called()
-
-    def test_voicelab_failure_falls_back_to_edge(self):
-        def fake_edge(text, output_path):
-            Path(output_path).write_bytes(b"x" * 2048)
-
-        with patch.object(tts_ops, "_voicelab_enabled", return_value=True), \
-             patch.object(tts_ops, "_run_voicelab",
-                          side_effect=RuntimeError("402 insufficient_credits")), \
-             patch.object(tts_ops, "_run_edge_tts", side_effect=fake_edge) as edge:
-            got = tts_ops.synthesize_to_file("Salom", self.mp3)
-
-        self.assertEqual(got, self.mp3)
-        self.assertTrue(Path(self.mp3).is_file())
-        edge.assert_called_once()
-
-    def test_voicelab_enabled_respects_provider_and_key(self):
-        fake = type("C", (), {"tts_provider": "auto"})()
-        with patch.object(tts_ops, "config", fake), \
-             patch.object(tts_ops.voicelab_tts, "is_configured", return_value=True):
-            self.assertTrue(tts_ops._voicelab_enabled())
-
-        fake_edge = type("C", (), {"tts_provider": "edge"})()
-        with patch.object(tts_ops, "config", fake_edge), \
-             patch.object(tts_ops.voicelab_tts, "is_configured", return_value=True):
-            self.assertFalse(tts_ops._voicelab_enabled())
-
-        fake_auto = type("C", (), {"tts_provider": "auto"})()
-        with patch.object(tts_ops, "config", fake_auto), \
-             patch.object(tts_ops.voicelab_tts, "is_configured", return_value=False):
-            self.assertFalse(tts_ops._voicelab_enabled())
 
 
 if __name__ == "__main__":

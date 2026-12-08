@@ -49,25 +49,20 @@ FIELDS: list[tuple[str, str, str, bool]] = [
     ("Ovozli javob (TTS)", "TTS_VOLUME",
      "Ijro balandligi 0-100 (standart 100)", False),
 
-    ("Qurilma roli", "AELIRA_ROLE", "Rol: hub yoki agent", False),
-    ("Qurilma roli", "DEVICE_NAME", "Bu laptopning nomi", False),
-    ("Qurilma roli", "HUB_HOST", "Agent uchun: hub IP manzili", False),
-    ("Qurilma roli", "AGENT_TOKEN", "Hub/agent umumiy kaliti", True),
+    ("Qurilma", "DEVICE_NAME", "Bu laptopning nomi", False),
 
     ("Musiqa", "MUSIC_COOKIE_BROWSER",
      "YouTube cookie brauzeri: firefox / chrome / edge (bo'sh = o'chiq)", False),
     ("Musiqa", "MUSIC_DIR", "Kutubxona papkasi (standart: music)", False),
 
     ("Ixtiyoriy", "COMPANION_PASSCODE", "Kampanion paroli", True),
-    ("Ixtiyoriy", "OBSIDIAN_VAULT_PATH", "Obsidian vault papkasi", False),
     ("Ixtiyoriy", "SUPABASE_URL", "Supabase URL (bo'sh = lokal sqlite)", False),
     ("Ixtiyoriy", "AE_OWNER_UID", "Supabase owner uid", False),
 ]
 
 HINTS = (
     "Kalitlar <loyiha>\\.env fayliga yoziladi. Bu fayl git'ga kirmaydi.\n"
-    "Hub uchun kamida: TELEGRAM_BOT_TOKEN + bitta LLM kaliti.\n"
-    "Agent laptopda esa faqat AGENT_TOKEN va HUB_HOST kerak."
+    "Kamida: TELEGRAM_BOT_TOKEN + bitta LLM kaliti."
 )
 
 
@@ -162,12 +157,7 @@ def write_env(values: dict[str, str]) -> Path:
 
 
 def missing_required(values: dict[str, str]) -> list[str]:
-    """Hub roli uchun kam bo'lgan kalitlar ro'yxati."""
-    role = (values.get("AELIRA_ROLE") or "hub").lower()
-    if role != "hub":
-        if not values.get("HUB_HOST", "").strip():
-            return ["Agent uchun HUB_HOST kerak"]
-        return []
+    """Kam bo'lgan kalitlar ro'yxati."""
     problems = []
     if not values.get("TELEGRAM_BOT_TOKEN", "").strip():
         problems.append("TELEGRAM_BOT_TOKEN bo'sh")

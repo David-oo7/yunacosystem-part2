@@ -7,7 +7,7 @@ Ikki rejim:
   - **cloud (Vercel)**: `core.local_responses` + LLM provider. Windows tool'lari
     yo'q (serverless muhitda ular mavjud emas), lekin suhbat ishlaydi.
 
-Og'ir modullar (orchestrator, tools, hub) ataylab funksiya ichida import
+Og'ir modullar (orchestrator, tools) ataylab funksiya ichida import
 qilinadi — shu tufayli Vercel'da Windows'ga xos kutubxonalar yuklanmaydi.
 """
 from __future__ import annotations
@@ -434,24 +434,6 @@ def delete_monthly_memory(user_id: int, year: int, month: int) -> bool:
     from memory import layered_memory
 
     return layered_memory.delete_monthly_memory(user_id, year, month)
-
-
-def devices() -> list[dict]:
-    if config.cloud_mode:
-        return []
-    try:
-        from net.hub_server import get_hub
-
-        hub = get_hub()
-        if hub is None:
-            return []
-        return [
-            {"device_id": did, "name": name, "online": online, "last_seen": last_seen}
-            for did, name, online, last_seen in hub.list_devices()
-        ]
-    except Exception:
-        logger.exception("Qurilmalar ro'yxatini olish xatosi")
-        return []
 
 
 def health() -> dict:

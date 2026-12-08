@@ -4,9 +4,8 @@ Python funksiyalarga bog'lovchi dispatch jadvali.
 """
 from tools import (
     file_ops, terminal_ops, app_control, screenshot_ops, camera_ops,
-    notepad_ops, obsidian_ops, system_ops, window_ops, ui_control, process_ops,
-    network_ops, browser_ops, developer_ops, git_workflow,
-    power_ops, face_ops, web_search, music_ops,
+    system_ops, window_ops, ui_control, process_ops,
+    browser_ops, power_ops, web_search, music_ops,
 )
 from memory import db as memory_db
 
@@ -35,31 +34,6 @@ TOOLS_SCHEMA = [
                     "content": {"type": "string"},
                 },
                 "required": ["path", "content"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "type_live_notepad",
-            "description": (
-                "Notepad'ni ochadi (yoki mavjudini oldinga chiqaradi) va matnni JONLI, "
-                "belgi-belgi teradi - xuddi odam yoki chatda yozayotgandek, ekranda "
-                "ko'rinib turadi. Bu write_file'dan farq qiladi: write_file diskka fayl "
-                "sifatida yozadi, bu esa haqiqatan Notepad oynasiga real vaqtda teradi. "
-                "Doston 'Notepad'da jonli yoz', 'terib ber', 'chatdagidek yoz' kabi "
-                "so'zlar bilan so'raganda shu tool ishlatilsin."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "text": {"type": "string", "description": "Notepad'ga teriladigan matn"},
-                    "new_window": {
-                        "type": "boolean",
-                        "description": "true bo'lsa har doim yangi Notepad oynasi ochadi, aks holda mavjudini ishlatadi",
-                    },
-                },
-                "required": ["text"],
             },
         },
     },
@@ -303,22 +277,6 @@ TOOLS_SCHEMA = [
     {
         "type": "function",
         "function": {
-            "name": "shutdown_system",
-            "description": "XAVFLI: kompyuterni o'chiradi.",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "restart_system",
-            "description": "XAVFLI: kompyuterni qayta yuklaydi.",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "take_camera_photo",
             "description": (
                 "Laptop kamerasidan (webcam) bitta surat oladi va uni to'g'ridan-to'g'ri "
@@ -330,53 +288,10 @@ TOOLS_SCHEMA = [
     {
         "type": "function",
         "function": {
-            "name": "take_camera_video",
-            "description": (
-                "Laptop kamerasidan (webcam) qisqa video yozib oladi va uni "
-                "Telegram orqali Doston'ga yuboradi. 'kameradan video ol', "
-                "'5 soniyalik video', '15 sekundlik video ol' kabi so'rovlarda "
-                "ishlat. duration: 1-30 soniya (standart 5)."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "duration": {
-                        "type": "integer",
-                        "description": "Yozish davomiyligi, soniyada (default 5, max 30)",
-                    },
-                    "fps": {
-                        "type": "integer",
-                        "description": "Kadr tezligi (default 20)",
-                    },
-                },
-                "required": [],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "analyze_camera",
             "description": (
                 "Laptop kamerasidan kadr oladi va unda nima ko'rinayotganini tahlil qilib "
                 "tushuntiradi. Doston 'kamerada nima bor', 'atrofda kim bor' kabi so'rasa ishlat."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {"prompt": {"type": "string"}},
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "recognize_face",
-            "description": (
-                "Laptop kamerasidan kadr oladi, OpenCV bilan yuzlarni ANIQLAYDI "
-                "(nechta yuz borligi) va vision AI yuzlarni tavsiflaydi: taxminiy "
-                "yosh, jins, ifoda va kayfiyat. Notanish kishining ismini HECH "
-                "QACHON da'vo qilmaydi. Doston 'yuzni tanib ber', 'kamerada kim bor', "
-                "'nechta odam bor', 'yuzlarimni sanab tavsifla' kabi so'rasa ishlat."
             ),
             "parameters": {
                 "type": "object",
@@ -426,158 +341,6 @@ TOOLS_SCHEMA = [
             },
         },
     },
-    {
-        "type": "function",
-        "function": {
-            "name": "obsidian_read_note",
-            "description": (
-                "Obsidian Vault ichidagi bitta Markdown note'ni o'qiydi va uning "
-                "mazmuni, metadata (frontmatter) hamda wikilinklarini qaytaradi. "
-                "Doston 'Python haqidagi note'ni o'q', 'bugungi daily note'ni och' "
-                "kabi so'raganda ishlatiladi."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "path": {
-                        "type": "string",
-                        "description": "Vault ichidagi nisbiy yo'l, masalan 'Programming/Python.md'",
-                    }
-                },
-                "required": ["path"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "obsidian_create_note",
-            "description": (
-                "Obsidian Vault ichida yangi Markdown note yaratadi (frontmatter "
-                "avtomatik qo'shiladi). Note allaqachon mavjud bo'lsa, overwrite=true "
-                "berilmasa xato qaytaradi - shu orqali tasodifan ustidan yozib "
-                "yuborilishining oldi olinadi. Content ichida [[Boshqa Note]] "
-                "ko'rinishidagi wikilinklarni to'g'ridan-to'g'ri yozish mumkin."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "path": {
-                        "type": "string",
-                        "description": "Vault ichidagi nisbiy yo'l, masalan 'AI Knowledge Base/Python/Data Types.md'",
-                    },
-                    "title": {"type": "string", "description": "Note sarlavhasi"},
-                    "content": {"type": "string", "description": "Note matni (Markdown, [[wikilink]] va tags bilan)"},
-                    "tags": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Frontmatter uchun tag'lar ro'yxati",
-                    },
-                    "overwrite": {
-                        "type": "boolean",
-                        "description": "true bo'lsa mavjud note'ning ustidan yoziladi (default false)",
-                    },
-                },
-                "required": ["path", "content"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "obsidian_update_note",
-            "description": (
-                "Obsidian Vault ichidagi mavjud note'ni yangilaydi: append (oxiriga "
-                "qo'shadi), prepend (boshiga qo'shadi) yoki replace (matnni to'liq "
-                "almashtiradi, frontmatter saqlanib qoladi). Doston 'bu note'ga "
-                "qo'sh', 'Python note'iga bugungi ma'lumotni qo'sh' kabi so'raganda "
-                "ishlatiladi."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "path": {"type": "string"},
-                    "content": {"type": "string"},
-                    "mode": {
-                        "type": "string",
-                        "enum": ["append", "prepend", "replace"],
-                        "description": "Default: append",
-                    },
-                },
-                "required": ["path", "content"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "obsidian_delete_note",
-            "description": "XAVFLI: Obsidian Vault ichidagi note'ni butunlay o'chiradi.",
-            "parameters": {
-                "type": "object",
-                "properties": {"path": {"type": "string"}},
-                "required": ["path"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "obsidian_search_notes",
-            "description": (
-                "Obsidian Vault ichidan fayl nomi, sarlavha, tag yoki matn mazmuni "
-                "bo'yicha qidiradi. Doston 'Obsidian'dan Python haqidagi "
-                "ma'lumotlarimni top', 'Obsidian'dagi AI note'larini top' kabi "
-                "so'raganda ishlatiladi."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {"type": "string", "description": "Qidiriladigan so'z/ibora"},
-                    "tag": {"type": "string", "description": "Faqat shu tag bilan note'larni filtrlash"},
-                    "search_content": {
-                        "type": "boolean",
-                        "description": "true bo'lsa note matni ichida ham qidiradi (default true)",
-                    },
-                },
-                "required": [],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "obsidian_list_notes",
-            "description": "Obsidian Vault ichidagi (yoki berilgan papkadagi) Markdown fayllarni ro'yxat qiladi.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "folder": {"type": "string", "description": "Vault ichidagi nisbiy papka, bo'sh bo'lsa butun Vault"},
-                    "recursive": {"type": "boolean", "description": "Ichki papkalarni ham qamrab olish (default true)"},
-                },
-                "required": [],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "obsidian_create_daily_note",
-            "description": (
-                "Bugungi (yoki berilgan sanadagi) Daily Note'ni yaratadi "
-                "(YYYY-MM-DD.md formatida, konfiguratsiyadagi Daily Notes papkasida). "
-                "Agar allaqachon mavjud bo'lsa, uni o'qib qaytaradi."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "content": {"type": "string", "description": "Daily note boshlang'ich matni"},
-                    "date": {"type": "string", "description": "YYYY-MM-DD, bo'lmasa bugungi sana"},
-                },
-                "required": [],
-            },
-        },
-    },
     # ===================== TIZIM MONITORING VA QUVVAT =====================
     {
         "type": "function",
@@ -588,38 +351,6 @@ TOOLS_SCHEMA = [
                 "va uptime. 'tizim holati', 'kompyuter qanday', 'CPU RAM ko'rsat', "
                 "'lag ichayaptimi' kabi so'rovlarda ishlat."
             ),
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "sleep_system",
-            "description": "XAVFLI: laptopni uyqu rejimiga o'tkazadi (sleep).",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "hibernate_system",
-            "description": "XAVFLI: laptopni hibernate (chuqur uyqu) rejimiga o'tkazadi.",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "lock_workstation",
-            "description": "XAVFLI: Windows ekranini bloklaydi (Win+L).",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "logoff_system",
-            "description": "XAVFLI: joriy foydalanuvchi sessiyasini yakunlaydi (logoff).",
             "parameters": {"type": "object", "properties": {}},
         },
     },
@@ -836,71 +567,15 @@ TOOLS_SCHEMA = [
             },
         },
     },
-    {
-        "type": "function",
-        "function": {
-            "name": "move_resize_window",
-            "description": (
-                "Oynani ko'chiradi va/yoki o'lchamini o'zgartiradi (piksellarda). "
-                "Masalan Chrome oynasini ikkinchi monitorga ko'chirish."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "title_part": {"type": "string"},
-                    "x": {"type": "integer", "description": "Chap yuqori burchak X (px)"},
-                    "y": {"type": "integer", "description": "Chap yuqori burchak Y (px)"},
-                    "width": {"type": "integer", "description": "Kenglik (px)"},
-                    "height": {"type": "integer", "description": "Balandlik (px)"},
-                },
-                "required": ["title_part"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "minimize_all_windows",
-            "description": "Barcha oynalarni minimizatsiya qiladi (desktop ko'rinadi).",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
     # ================= SICHQONCHA / KLAVIATURA (UI CONTROL) ================
-    {
-        "type": "function",
-        "function": {
-            "name": "get_screen_size",
-            "description": (
-                "Asosiy ekran o'lchamini piksellarda qaytaradi. Sichqoncha "
-                "koordinatalarini hisoblashdan OLDIN bir marta chaqirish tavsiya "
-                "etiladi."
-            ),
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "move_mouse_to",
-            "description": "Sichqonchani berilgan piksel koordinataga siljitadi (bosmasdan).",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "x": {"type": "integer"},
-                    "y": {"type": "integer"},
-                },
-                "required": ["x", "y"],
-            },
-        },
-    },
     {
         "type": "function",
         "function": {
             "name": "type_text",
             "description": (
                 "Hozir fokusda turgan ISTALGAN dasturga matn teradi (Notepad, "
-                "brauzer, Word, chat oynasi...). Bu type_live_notepad'dan "
-                "farqli: o'zi Notepad ochmaydi, faqat joriy oynaga teradi."
+                "brauzer, Word, chat oynasi...). O'zi dastur ochmaydi, faqat "
+                "joriy oynaga teradi."
             ),
             "parameters": {
                 "type": "object",
@@ -1024,79 +699,6 @@ TOOLS_SCHEMA = [
         },
     },
     # =========================== TARMOQ / WIFI =============================
-    {
-        "type": "function",
-        "function": {
-            "name": "get_wifi_status",
-            "description": "Hozirgi WiFi ulanishi: SSID, signal darajasi, tezlik.",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "list_wifi_networks",
-            "description": "Atrofdagi mavjud WiFi tarmoqlar ro'yxati (signal bo'yicha saralangan).",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "list_wifi_profiles",
-            "description": (
-                "Saqlangan (avval ulanilgan) WiFi profillari nomlari. Xavfsizlik "
-                "sababiga ko'ra parollar ko'rsatilmaydi."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {},
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "connect_wifi",
-            "description": "XAVFLI: saqlangan profil bo'yicha WiFi'ga ulanadi (joriy tarmoq uzilishi mumkin).",
-            "parameters": {
-                "type": "object",
-                "properties": {"profile_name": {"type": "string", "description": "WiFi profil nomi"}},
-                "required": ["profile_name"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "get_network_info",
-            "description": "IP manzillar va tarmoq sozlamalari (ipconfig /all).",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "ping_host",
-            "description": "Hostga ping yuboradi - internet yoki boshqa kompyuter mavjudligini tekshiradi.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "host": {"type": "string", "description": "Masalan 'google.com' yoki IP manzil"},
-                    "count": {"type": "integer", "description": "Nechta ping (default 4)"},
-                },
-                "required": ["host"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "get_internet_speed",
-            "description": "Internet tezligini o'lchaydi (yuklab olish/yuklash Mbps, ping).",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
     # ========================= BRAUZER / INTERNET ==========================
     {
         "type": "function",
@@ -1247,20 +849,6 @@ TOOLS_SCHEMA = [
             "parameters": {"type": "object", "properties": {"memory_id": {"type": "integer"}}, "required": ["memory_id"]},
         },
     },
-    {"type": "function", "function": {"name": "git_status", "description": "Git branch va working tree holatini ko'rsatadi.", "parameters": {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}}},
-    {"type": "function", "function": {"name": "git_diff", "description": "Patch preview: o'zgargan fayllar statikasi va qisqa diff (kontekst qatorlari bilan).", "parameters": {"type": "object", "properties": {"project_path": {"type": "string"}, "path": {"type": "string"}, "staged": {"type": "boolean"}, "context_lines": {"type": "integer"}, "max_chars": {"type": "integer"}}, "required": ["project_path"]}}},
-    {"type": "function", "function": {"name": "git_log", "description": "Oxirgi Git commitlarni ko'rsatadi.", "parameters": {"type": "object", "properties": {"project_path": {"type": "string"}, "limit": {"type": "integer"}}, "required": ["project_path"]}}},
-    {"type": "function", "function": {"name": "git_ops", "description": "Git yozish va rollback amallari (bitta tool).", "parameters": {"type": "object", "properties": {"action": {"type": "string", "enum": ["init", "add", "commit", "branch_list", "branch_create", "checkout", "pull", "push", "stash", "stash_list", "stash_pop", "restore_files", "rollback_all", "revert_last_commit", "patch_save", "patch_list", "patch_apply", "show", "remote", "tag_list"]}, "project_path": {"type": "string"}, "paths": {"type": "string", "description": "bo'sh ajratilgan fayllar (add/restore_files)"}, "message": {"type": "string"}, "target": {"type": "string", "description": "branch nomi, commit ref, patch fayli yoki remote branch"}, "mode": {"type": "string", "description": "commit:all, branch_create:checkout, push:upstream, stash_pop:apply, rollback_all:hard, revert_last_commit:soft"}}, "required": ["action", "project_path"]}}},
-    {"type": "function", "function": {"name": "run_project_tests", "description": "XAVFLI: loyiha testlarini lokal ishga tushiradi (auto aniqlaydi).", "parameters": {"type": "object", "properties": {"project_path": {"type": "string"}, "framework": {"type": "string", "enum": ["auto", "pytest", "unittest", "jest", "vitest", "npm", "go", "cargo", "dotnet", "maven", "gradle"]}, "target": {"type": "string", "description": "bitta fayl yoki test id"}, "keyword": {"type": "string", "description": "nom bo'yicha filtr (pytest -k, jest -t)"}}, "required": ["project_path"]}}},
-    {"type": "function", "function": {"name": "search_code", "description": "Koddan kalit so'z bo'yicha qisqa parchalar (indeks orqali).", "parameters": {"type": "object", "properties": {"project_path": {"type": "string"}, "query": {"type": "string"}, "max_results": {"type": "integer"}, "mode": {"type": "string", "enum": ["snippet", "paths"]}}, "required": ["project_path", "query"]}}},
-    {"type": "function", "function": {"name": "read_code_window", "description": "Faylning faqat kerakli qator oralig'ini raqamlab ko'rsatadi (butun fayl o'qilmaydi).", "parameters": {"type": "object", "properties": {"project_path": {"type": "string"}, "relative_file": {"type": "string"}, "start_line": {"type": "integer"}, "lines": {"type": "integer"}}, "required": ["project_path", "relative_file"]}}},
-    {"type": "function", "function": {"name": "inspect_dependencies", "description": "Dependency manifestlari va pip moslik holatini tekshiradi.", "parameters": {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}}},
-    {"type": "function", "function": {"name": "inspect_sqlite_database", "description": "SQLite schema va jadvallarni, ma'lumot mazmunisiz ko'rsatadi.", "parameters": {"type": "object", "properties": {"db_path": {"type": "string"}}, "required": ["db_path"]}}},
-    {"type": "function", "function": {"name": "start_dev_server", "description": "XAVFLI: nomlangan dev-serverni fon jarayonida ishga tushiradi.", "parameters": {"type": "object", "properties": {"name": {"type": "string"}, "command": {"type": "string"}, "project_path": {"type": "string"}, "port": {"type": "integer", "description": "server tinglaydigan port (health-check uchun)"}}, "required": ["name", "command", "project_path"]}}},
-    {"type": "function", "function": {"name": "list_dev_servers", "description": "Dev-serverlar holati: jonlilik, port ochiqmi, uptime va oxirgi xato.", "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {"name": "read_dev_server_log", "description": "Dev-server logini o'qiydi; pattern bilan faqat muhim qatorlar.", "parameters": {"type": "object", "properties": {"name": {"type": "string"}, "lines": {"type": "integer"}, "pattern": {"type": "string"}}, "required": ["name"]}}},
-    {"type": "function", "function": {"name": "stop_dev_server", "description": "XAVFLI: nomlangan dev-serverni to'xtatadi.", "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}},
-    {"type": "function", "function": {"name": "restart_dev_server", "description": "XAVFLI: agent ochgan dev-serverni qayta ishga tushiradi.", "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}},
 ]
 
 
@@ -1304,9 +892,6 @@ def _voiceprint_ops():
 DISPATCH = {
     "read_file": lambda a: file_ops.read_file(a["path"]),
     "write_file": lambda a: file_ops.write_file(a["path"], a["content"]),
-    "type_live_notepad": lambda a: notepad_ops.type_live(
-        a["text"], new_window=a.get("new_window", False)
-    ),
     "list_dir": lambda a: file_ops.list_dir(a.get("path", ".")),
     "search_files": lambda a: file_ops.search_files(a["path"], a["pattern"]),
     "find_file": lambda a: file_ops.find_file(
@@ -1333,50 +918,19 @@ DISPATCH = {
     "open_app": lambda a: app_control.open_app(a["app_name_or_path"]),
     "close_app": lambda a: app_control.close_app(a["process_name"]),
     "list_running_apps": lambda a: app_control.list_running_apps(),
-    "shutdown_system": lambda a: app_control.shutdown_system(),
-    "restart_system": lambda a: app_control.restart_system(),
     "analyze_screenshot": lambda a: screenshot_ops.analyze_screenshot(
         a.get("prompt", "Ushbu skrinshotda nima ko'rinyapti? Batafsil tushuntir.")
     ),
     "take_camera_photo": lambda a: camera_ops.capture_camera_frame(),
-    "take_camera_video": lambda a: camera_ops.record_camera_video(
-        a.get("duration", 5), fps=a.get("fps", 20)
-    ),
     "analyze_camera": lambda a: camera_ops.analyze_camera(
         a.get("prompt", "Kamerada hozir nima ko'rinyapti? Batafsil tushuntir.")
     ),
-    "recognize_face": lambda a: face_ops.analyze_faces(a.get("prompt")),
     # voiceprint_ops (resemblyzer/librosa) og'ir - kech (lazy) import qilinadi,
-    # aks holda har bir jarayon (bot, hub) ishga tushganda 1-2 s kutadi.
+    # aks holda har bir jarayon (bot) ishga tushganda 1-2 s kutadi.
     "manage_voice_lock": lambda a: _voiceprint_ops().manage(
         a.get("action", "status"), a.get("threshold")),
-    "obsidian_read_note": lambda a: obsidian_ops.read_note(a["path"]),
-    "obsidian_create_note": lambda a: obsidian_ops.create_note(
-        a["path"],
-        content=a.get("content", ""),
-        title=a.get("title"),
-        frontmatter={"tags": a["tags"]} if a.get("tags") else None,
-        overwrite=a.get("overwrite", False),
-    ),
-    "obsidian_update_note": lambda a: obsidian_ops.update_note(
-        a["path"], a["content"], mode=a.get("mode", "append")
-    ),
-    "obsidian_delete_note": lambda a: obsidian_ops.delete_note(a["path"]),
-    "obsidian_search_notes": lambda a: obsidian_ops.search_notes(
-        a.get("query", ""), search_content=a.get("search_content", True), tag=a.get("tag")
-    ),
-    "obsidian_list_notes": lambda a: obsidian_ops.list_notes(
-        a.get("folder", ""), recursive=a.get("recursive", True)
-    ),
-    "obsidian_create_daily_note": lambda a: obsidian_ops.create_daily_note(
-        content=a.get("content", ""), date=a.get("date")
-    ),
     # ---- Tizim monitoring va quvvat ----
     "get_system_stats": lambda a: system_ops.get_system_stats(),
-    "sleep_system": lambda a: system_ops.sleep_system(),
-    "hibernate_system": lambda a: system_ops.hibernate_system(),
-    "lock_workstation": lambda a: system_ops.lock_workstation(),
-    "logoff_system": lambda a: system_ops.logoff_system(),
     "cancel_shutdown": lambda a: system_ops.cancel_shutdown(),
     "power_ops": lambda a: power_ops.power_ops(
         a["action"], time=a.get("time", ""), mode=a.get("mode", "daily"),
@@ -1397,15 +951,7 @@ DISPATCH = {
     "list_windows": lambda a: window_ops.list_windows(),
     "focus_window": lambda a: window_ops.focus_window(a["title_part"]),
     "window_action": lambda a: window_ops.window_action(a["title_part"], a["action"]),
-    "move_resize_window": lambda a: window_ops.move_resize_window(
-        a["title_part"],
-        x=a.get("x"), y=a.get("y"),
-        width=a.get("width"), height=a.get("height"),
-    ),
-    "minimize_all_windows": lambda a: window_ops.minimize_all_windows(),
     # ---- Sichqoncha / klaviatura ----
-    "get_screen_size": lambda a: ui_control.get_screen_size(),
-    "move_mouse_to": lambda a: ui_control.move_mouse_to(a["x"], a["y"]),
     "type_text": lambda a: ui_control.type_text(a["text"]),
     "press_key": lambda a: ui_control.press_key(a["key"], times=a.get("times", 1)),
     "press_hotkey": lambda a: ui_control.press_hotkey(a["keys"]),
@@ -1421,13 +967,6 @@ DISPATCH = {
         a["name_or_pid"], force=a.get("force", True)
     ),
     # ---- Tarmoq / WiFi ----
-    "get_wifi_status": lambda a: network_ops.get_wifi_status(),
-    "list_wifi_networks": lambda a: network_ops.list_wifi_networks(),
-    "list_wifi_profiles": lambda a: network_ops.list_wifi_profiles(show_passwords=False),
-    "connect_wifi": lambda a: network_ops.connect_wifi(a["profile_name"]),
-    "get_network_info": lambda a: network_ops.get_network_info(),
-    "ping_host": lambda a: network_ops.ping_host(a["host"], count=a.get("count", 4)),
-    "get_internet_speed": lambda a: network_ops.get_internet_speed(),
     # ---- Brauzer ----
     "open_url": lambda a: browser_ops.open_url(a["url"], browser=a.get("browser", "")),
     # ---- Onlayn qidiruv va musiqa ----
@@ -1454,45 +993,15 @@ DISPATCH = {
     "list_memories": _list_memories,
     "delete_memory": _delete_memory,
     # ---- Dasturchi vositalari ----
-    "git_status": lambda a: developer_ops.git_status(a["project_path"]),
-    "git_diff": lambda a: developer_ops.git_diff(
-        a["project_path"], a.get("path", ""), a.get("staged", False),
-        a.get("context_lines", 2), a.get("max_chars", 2500),
-    ),
-    "git_log": lambda a: developer_ops.git_log(a["project_path"], a.get("limit", 10)),
-    "git_ops": lambda a: git_workflow.git_ops(
-        a["action"], a["project_path"], a.get("paths", ""), a.get("message", ""),
-        a.get("target", ""), a.get("mode", ""),
-    ),
-    "run_project_tests": lambda a: developer_ops.run_project_tests(
-        a["project_path"], a.get("framework", "auto"), a.get("target", ""), a.get("keyword", "")
-    ),
-    "search_code": lambda a: developer_ops.search_code(
-        a["project_path"], a["query"], a.get("max_results", 8), a.get("mode", "snippet")
-    ),
-    "read_code_window": lambda a: developer_ops.read_code_window(
-        a["project_path"], a["relative_file"], a.get("start_line", 1), a.get("lines", 40)
-    ),
-    "inspect_dependencies": lambda a: developer_ops.inspect_dependencies(a["project_path"]),
-    "inspect_sqlite_database": lambda a: developer_ops.inspect_sqlite_database(a["db_path"]),
-    "start_dev_server": lambda a: developer_ops.start_dev_server(
-        a["name"], a["command"], a["project_path"], a.get("port", 0)
-    ),
-    "list_dev_servers": lambda a: developer_ops.list_dev_servers(),
-    "read_dev_server_log": lambda a: developer_ops.read_dev_server_log(
-        a["name"], a.get("lines", 40), a.get("pattern", "")
-    ),
-    "stop_dev_server": lambda a: developer_ops.stop_dev_server(a["name"]),
-    "restart_dev_server": lambda a: developer_ops.restart_dev_server(a["name"]),
 }
 
 FILE_SEND_TOOLS = {
     "send_file", "take_and_send_screenshot", "take_camera_photo",
-    "record_screen", "take_camera_video",
+    "record_screen",
 }
 
 # ESKIRTILGAN: telefonni masofadan boshqaruvchi mobile_* tool'lari (mobil
-# ilova artiq TCP hub'ga ulanmaydi - sinxron Supabase orqali). Telefon
+# ilova sinxron Supabase orqali ishlaydi). Telefon
 # boshqaruvi endi faqat telefon ichida (mahalliy) ishlaydi.
 
 

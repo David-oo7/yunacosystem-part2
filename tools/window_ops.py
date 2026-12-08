@@ -130,41 +130,4 @@ def window_action(title_part: str, action: str) -> str:
         return f"Xato: {e}"
 
 
-def move_resize_window(
-    title_part: str, x: int | None = None, y: int | None = None,
-    width: int | None = None, height: int | None = None,
-) -> str:
-    """Oynani ko'chiradi va/yoki o'lchamini o'zgartiradi (px)."""
-    err = _require_gw()
-    if err:
-        return err
-    try:
-        w = _find_window(title_part)
-        if not w:
-            return f"Xato: sarlavhasida '{title_part}' bo'lgan oyna topilmadi."
-        if w.isMaximized or w.isMinimized:
-            w.restore()
-        changes = []
-        if x is not None or y is not None:
-            w.moveTo(x if x is not None else w.left, y if y is not None else w.top)
-            changes.append(f"pozitsiya -> ({w.left}, {w.top})")
-        if width is not None or height is not None:
-            w.resizeTo(width if width is not None else w.width,
-                       height if height is not None else w.height)
-            changes.append(f"o'lcham -> {w.width}x{w.height}")
-        if not changes:
-            return "Hech narsa o'zgartirilmadi (x/y yoki width/height bering)."
-        return f"✅ '{w.title}': " + ", ".join(changes)
-    except Exception as e:
-        return f"Xato: {e}"
 
-
-def minimize_all_windows() -> str:
-    """Barcha oynalarni minimizatsiya qiladi (desktopni ko'rsatadi, Win+D)."""
-    if pyautogui is None:
-        return "Xato: pyautogui o'rnatilmagan."
-    try:
-        pyautogui.hotkey("win", "d")
-        return "✅ Barcha oynalar minimizatsiya qilindi (desktop ko'rinmoqda)."
-    except Exception as e:
-        return f"Xato: {e}"

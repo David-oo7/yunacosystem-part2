@@ -37,4 +37,3 @@ comtypes>=1.4.1
 screen-brightness-control>=0.22.0
 pyperclip>=1.9.0
 winotify>=1.1.0
-speedtest-cli>=2.1.3

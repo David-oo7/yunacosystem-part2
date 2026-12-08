@@ -45,10 +45,6 @@ class TestSynthesizeToFileSync(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.mp3 = os.path.join(self.dir, "out.mp3")
-        # VoiceLab'ni majburan o'chirib, testlar tarmoqsiz qolsin.
-        self._vl = patch.object(tts_ops, "_voicelab_enabled", return_value=False)
-        self._vl.start()
-        self.addCleanup(self._vl.stop)
 
     def tearDown(self):
         for f in Path(self.dir).glob("*"):
@@ -85,84 +81,6 @@ class TestSynthesizeToFileSync(unittest.TestCase):
         with patch.object(tts_ops, "_run_edge_tts", side_effect=fake_run_edge):
             tts_ops.synthesize_to_file("**Tayyor** bo'ldi", self.mp3)
         self.assertEqual(seen["text"], "Tayyor bo'ldi")
-
-
-class TestSapiFallback(unittest.TestCase):
-    """edge-tts ishlamasa Windows SAPI zaxira ovozi ishlatiladi."""
-
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.mp3 = os.path.join(self.dir, "out.mp3")
-        # VoiceLab'ni majburan o'chirib, testlar tarmoqsiz qolsin.
-        self._vl = patch.object(tts_ops, "_voicelab_enabled", return_value=False)
-        self._vl.start()
-        self.addCleanup(self._vl.stop)
-
-    def tearDown(self):
-        for f in Path(self.dir).glob("*"):
-            f.unlink(missing_ok=True)
-        os.rmdir(self.dir)
-
-    def test_fallback_writes_wav_and_cleans_mp3(self):
-        def fake_edge(text, output_path):
-            # yarim yozilgan fayl qoldirib, xato beradi
-            _write(output_path, size=100)
-            raise RuntimeError("403 Invalid response status")
-
-        def fake_sapi(text, output_path):
-            self.assertTrue(output_path.endswith(".wav"), output_path)
-            _write(output_path)
-
-        with patch.object(tts_ops, "_run_edge_tts", side_effect=fake_edge), \
-             patch.object(tts_ops, "_run_sapi_fallback", side_effect=fake_sapi):
-            got = tts_ops.synthesize_to_file("Salom", self.mp3)
-
-        self.assertTrue(got.endswith(".wav"), got)
-        self.assertTrue(Path(got).is_file())
-        # yarim mp3 o'chirilgan bo'lishi kerak
-        self.assertFalse(Path(self.mp3).exists())
-
-    def test_error_mentions_both_backends(self):
-        with patch.object(tts_ops, "_run_edge_tts",
-                          side_effect=RuntimeError("403 Invalid response status")), \
-             patch.object(tts_ops, "_run_sapi_fallback",
-                          side_effect=RuntimeError("SAPI yo'q")):
-            with self.assertRaises(RuntimeError) as ctx:
-                tts_ops.synthesize_to_file("Salom", self.mp3)
-        text = str(ctx.exception)
-        self.assertIn("Ovoz yaratib bo'lmadi", text)
-        self.assertIn("403", text)
-        self.assertIn("SAPI", text)
-
-    def test_sapi_script_uses_paths_without_quotes_breaking(self):
-        """Powershell skriptida yo'l apostroflari ikkilantirilishi kerak."""
-        seen = {}
-        target = os.path.join(self.dir, "ti'q.wav")
-
-        def fake_run(cmd, **kwargs):
-            seen["cmd"] = cmd
-            script = Path(cmd[-1])
-            seen["body"] = script.read_text(encoding="utf-8")
-            _write(target)
-            return 0
-
-        with patch.object(tts_ops.subprocess, "run", side_effect=fake_run):
-            tts_ops._run_sapi_fallback("Salom", target)
-
-        self.assertIn("''", seen["body"])          # ti'q -> ti''q
-        self.assertNotIn("%TXT%", seen["body"])    # almashtirishlar bo'lgan
-        self.assertNotIn("%WAV%", seen["body"])
-        self.assertEqual(seen["cmd"][0], "powershell")
-
-    def test_sapi_empty_file_raises(self):
-        def fake_run(cmd, **kwargs):
-            return 0   # hech narsa yozmaydi
-
-        target = os.path.join(self.dir, "bo_sh.wav")
-        with patch.object(tts_ops.subprocess, "run", side_effect=fake_run):
-            with self.assertRaises(RuntimeError):
-                tts_ops._run_sapi_fallback("Salom", target)
-        Path(target).unlink(missing_ok=True)
 
 
 class TestEdgeRetryLogic(unittest.TestCase):
@@ -333,14 +251,11 @@ class TestVoiceStatus(unittest.TestCase):
             tts_provider="edge",
             tts_speed=1.0,
             tts_volume=100,
-            voicelab_voice_id="voice_x",
-            voicelab_language="uz",
         )
-        with patch.object(tts_ops, "config", fake), \
-             patch.object(tts_ops.voicelab_tts, "is_configured", return_value=False):
+        with patch.object(tts_ops, "config", fake):
             out = tts_ops.voice_status()
         self.assertIn("uz-UZ-MadinaNeural", out)
-        self.assertIn("windows_sapi", out)
+        self.assertIn("edge_tts=", out)
 
 
 if __name__ == "__main__":

@@ -1,15 +1,6 @@
 """
-LLM uchun "qo'ellar": sichqonchani boshqarish (harakat, bosish, drag,
-scroll), klaviatura (istalgan dasturga matn terish, hotkey'lar, maxsus
-tugmalar) va ekran yozib olish (screen recording -> MP4).
-
-Bu tool'lar analyze_screenshot bilan birga ishlaganda agent ekranni
-"ko'rib", koordinatalarni hisoblab, haqiqiy sichqoncha bilan bosishi
-mumkin - bu laptop ustidan deyarli to'liq nazorat beradi.
-
-Koordinatalar: butun ekranning mutlaq piksellari (0,0 - chap yuqori burchak).
-analyze_screenshot natijasidan ekran o'lchamiga nisbatan foiz olsa,
-get_screen_size bilan pikselga aylantiradi.
+Klaviatura va ekran yozib olish: istalgan dasturga matn terish, hotkey'lar,
+maxsus tugmalar va screen recording (MP4).
 """
 from __future__ import annotations
 
@@ -36,32 +27,6 @@ def _require_pyautogui() -> str | None:
     if pyautogui is None:
         return "Xato: pyautogui o'rnatilmagan. 'pip install pyautogui' bajaring."
     return None
-
-
-def get_screen_size() -> str:
-    """Asosiy ekran o'lchamini piksellarda qaytaradi (koordinata hisoblari uchun)."""
-    if pyautogui is None:
-        return "Xato: pyautogui o'rnatilmagan."
-    w, h = pyautogui.size()
-    return f"Ekran o'lchami: {w}x{h} piksel. Koordinatalar: x=0..{w - 1}, y=0..{h - 1}."
-
-
-def _clamp_to_screen(x: int, y: int) -> tuple[int, int]:
-    w, h = pyautogui.size()
-    return max(0, min(int(x), w - 1)), max(0, min(int(y), h - 1))
-
-
-def move_mouse_to(x: int, y: int, duration: float = 0.3) -> str:
-    """Sichqonchani berilgan piksel koordinatasiga siljitadi."""
-    err = _require_pyautogui()
-    if err:
-        return err
-    try:
-        x, y = _clamp_to_screen(x, y)
-        pyautogui.moveTo(x, y, duration=max(0.0, min(duration, 3.0)))
-        return f"✅ Sichqoncha ({x}, {y}) ga ko'chirildi."
-    except Exception as e:
-        return f"Xato: {e}"
 
 
 def type_text(text: str, interval: float = 0.03) -> str:

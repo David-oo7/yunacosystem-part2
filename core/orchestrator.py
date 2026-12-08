@@ -10,10 +10,8 @@ Professional rejim:
 """
 import json
 import logging
-import os
 import re
 import time
-import uuid
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as _FutureTimeout
 from dataclasses import dataclass, field
@@ -77,48 +75,20 @@ SYSTEM_PROMPT = YUNA_RULES + (
     "ekranda nima borligini tushuntirishni so'rasa analyze_screenshot ishlat. "
     "Kameradan bitta surat olishni so'rasa (masalan 'kameradan rasm ol') take_camera_photo "
     "ishlat; kamerada nima ko'rinayotganini tushuntirishni so'rasa analyze_camera ishlat. "
-    "Uzluksiz/real-time kamera oqimi uchun Doston 'Real Time Cam' tugmasidan foydalanadi — "
-    "buni tool orqali emas, bot menyusidagi tugma orqali boshqaradi. "
-    "MUHIM — NOTEPAD/MATN YOZISH — ODDIY QOIDA: Doston 'Notepad och', keyin "
-    "'ichiga salom deb yoz' yoki shunga o'xshash ketma-ket buyruq bersa (ya'ni Notepad'ni "
-    "ochib, so'ng UNING ICHIGA biror narsa yozishni so'rasa) — bu deyarli har doim "
-    "type_live_notepad tool orqali JONLI TERISH degani, write_file EMAS. write_file "
-    "faylni diskka ko'rinmas holda saqlaydi, Notepad ekranida hech narsa yozilmaydi — "
-    "shuning uchun 'Notepad ichiga yoz' so'ralganda write_file ishlatish NOTO'G'RI. "
-    "type_live_notepad Notepad oynasini o'zi ochadi (agar hali ochilmagan bo'lsa), "
-    "shuning uchun oldin alohida open_app('notepad') chaqirish shart emas — "
-    "to'g'ridan-to'g'ri type_live_notepad(text=...) chaqir. "
-    "write_file'ni FAQAT Doston aniq 'faylga saqla', 'diskka yoz', '.txt qilib saqla' "
-    "kabi SAQLASHNI alohida so'raganda ishlat — va hech qachon foydalanuvchi nomini "
-    "yoki papka yo'lini SO'RAMA: agar u aniq yo'l bermasa, path parametriga shunchaki "
-    "fayl nomini ber (masalan 'yozuv.txt'), tizim buni avtomatik Desktop papkasiga "
-    "joylashtiradi. C:\\\\Windows, C:\\\\Program Files kabi tizim papkalariga yozma. "
-    "MUHIM — OBSIDIAN: Doston Obsidian Vault'ida ma'lumot saqlashi yoki topishi "
-    "mumkin - bu write_file/read_file'dan ALOHIDA tizim, chunki u Vault ichidagi "
-    "wikilink va frontmatter'ni tushunadi. 'Obsidian'ga saqla', 'bilim bazasiga "
-    "qo'sh', 'daily note yarat/och', 'Obsidian'dan top/qidir', 'bu note'ga qo'sh' "
-    "kabi so'rovlarda write_file/read_file EMAS, obsidian_* tool'lardan foydalan: "
-    "yangi note uchun obsidian_create_note, mavjud note'ga qo'shish/o'zgartirish "
-    "uchun obsidian_update_note (mode: append/prepend/replace), o'qish uchun "
-    "obsidian_read_note, qidirish uchun obsidian_search_notes, ro'yxat uchun "
-    "obsidian_list_notes, bugungi kundalik note uchun obsidian_create_daily_note. "
-    "Note yaratganda, agar mavzuga tegishli boshqa note'lar bo'lishi mumkin bo'lsa "
-    "(masalan 'Python' haqida note yozayotganda 'Programming' yoki 'AI' mavjud "
-    "bo'lsa), content ichiga to'g'ridan-to'g'ri [[Boshqa Note]] ko'rinishida "
-    "wikilink qo'shib yoz - kerak bo'lsa avval obsidian_search_notes yoki "
-    "obsidian_list_notes bilan mavjud note nomlarini tekshir. Har bir chat "
-    "xabarini avtomatik Obsidian'ga yozib tashlama - faqat Doston aniq saqlashni "
-    "so'raganda yoki bu chindan ham uzoq muddatli bilim/eslatma bo'lsa ishlat. "
-    "Vault sozlanmagan bo'lsa, tool xato qaytaradi - shunda Doston'ga .env dagi "
-    "OBSIDIAN_VAULT_PATH'ni to'ldirish kerakligini tushuntir."
+    "Faylga saqlashda hech qachon foydalanuvchi nomini yoki papka yo'lini SO'RAMA: "
+    "agar u aniq yo'l bermasa, path parametriga shunchaki fayl nomini ber "
+    "(masalan 'yozuv.txt'), tizim buni avtomatik Desktop papkasiga joylashtiradi. "
+    "C:\\\\Windows, C:\\\\Program Files kabi tizim papkalariga yozma. "
     "\n\n"
     "MUHIM — KOMPYUTERNI TO'LIQ BOSHQARISH: Sen Dostonning laptopini deyarli "
     "to'liq boshqarishga qodirsan. Mavjud imkoniyatlar:\n"
     "- HOLAT: 'tizim holati', 'CPU/RAM', 'batareya', 'lag ichayaptimi' -> "
     "get_system_stats (batareyani ham qamraydi), get_top_processes.\n"
-    "- QUVVAT: 'uxlahquv rejimiga o'tkaz/sleep' -> sleep_system, 'hibernate' -> "
-    "hibernate_system, 'ekrani blokla/lock' -> lock_workstation, 'hisobdan chiq' "
-    "-> logoff_system, 'o'chirishni bekor qil' -> cancel_shutdown.\n"
+    "- QUVVAT: 'uxla/uyqu rejimiga o'tkaz' -> power_ops(action='sleep'), "
+    "'hibernate' -> power_ops(action='hibernate'), 'ekrani blokla/lock' -> "
+    "power_ops(action='lock'), 'hisobdan chiq' -> power_ops(action='logoff'), "
+    "'kompyuterni o'chir' -> power_ops(action='shutdown'), 'qayta yukla' -> "
+    "power_ops(action='restart'), 'o'chirishni bekor qil' -> cancel_shutdown.\n"
     "- OVOZ: 'ovozni X% qil' -> control_volume(action='set', level=X), "
     "'ovozni o'chir' -> mute, 'ovozni yoq' -> unmute, 'ovoz qancha' -> get.\n"
     "- YORQINLIK: 'yorqinlikni X% qil' -> set_brightness, 'yorqinlik qancha' -> get_brightness.\n"
@@ -129,14 +99,9 @@ SYSTEM_PROMPT = YUNA_RULES + (
     "write_clipboard, so'ng press_hotkey('ctrl+v') bilan qo'yish mumkin.\n"
     "- BILDIRISHNOMA: eslatma kerak bo'lsa show_notification.\n"
     "- OYNALAR: 'qanday oynalar ochiq' -> list_windows, 'X oynasini oldinga "
-    "chiqar' -> focus_window, 'kichraytir/kengaytir/yop' -> window_action, "
-    "'hammasini minimizatsiya qil' -> minimize_all_windows.\n"
+    "chiqar' -> focus_window, 'kichraytir/kengaytir/yop' -> window_action.\n"
     "- JARAYONLAR: 'nima lag qilyapti' -> get_top_processes, 'X dasturini "
     "majburan yop' -> kill_process yoki close_app.\n"
-    "- TARMOQ: 'wifi qanday' -> get_wifi_status, 'wifi lar ro'yxati' -> "
-    "list_wifi_networks, 'wifi profillari' -> list_wifi_profiles, 'X ga ulan' -> "
-    "connect_wifi, 'internet tezligi' -> get_internet_speed, 'ping' -> ping_host, "
-    "'IP manzillarim' -> get_network_info.\n"
     "- BRAUZER: 'bu saytni och' -> open_url (YouTube/Google kabi saytlarni ham "
     "shu ochadi). JAVOB MATN KERAK BO'LSA (sen o'qib javob yozasan) -> web_search "
     "va read_url.\n"
@@ -164,12 +129,11 @@ SYSTEM_PROMPT = YUNA_RULES + (
     "\n"
     "MUHIM — EKRANNI KO'RISH VA BOSHQARISH: Doston 'bu oynada ... qil', "
     "'ekranda nima bor' kabi so'raganda: 1) analyze_screenshot bilan ekranni "
-    "ko'r va tushuntir, 2) get_screen_size bilan ekran o'lchamini bil. "
-    "O'zgartirishlarni imkon qadar struktural tool'lar bilan bajargan ma'qul: "
-    "open_app/close_app, focus_window, window_action (minimize/maximize/close), "
-    "type_text, press_key, press_hotkey (klaviatura orqali navigatsiya: Tab, "
-    "Enter, yo'naltirgichlar). Koordinata taxminiga tayanma - klaviatura va "
-    "qisqa yo'llardan foydalan.\n"
+    "ko'r va tushuntir. O'zgartirishlarni imkon qadar struktural tool'lar bilan "
+    "bajargan ma'qul: open_app/close_app, focus_window, window_action "
+    "(minimize/maximize/close), type_text, press_key, press_hotkey (klaviatura "
+    "orqali navigatsiya: Tab, Enter, yo'naltirgichlar). Koordinata taxminiga "
+    "tayanma - klaviatura va qisqa yo'llardan foydalan.\n"
     "Bir xabarda BIR NECHTA tool'ni ketma-ket chaqirish mumkin - har birining "
     "natijasi keyingi qadam uchun ko'rinib turadi.\n"
     "\n"
@@ -183,37 +147,17 @@ SYSTEM_PROMPT = YUNA_RULES + (
     "token, parol, karta raqami yoki clipboard'dagi maxfiy ma'lumotni HECH QACHON "
     "saqlama. 'Nimani eslaysan' desa search_memories yoki list_memories ishlat. "
     "Xotirani unutish so'ralsa delete_memory bilan ID bo'yicha o'chir."
-    "\n\nMUHIM — DASTURCHI REJIMI (token-tejamkor tartib): "
-    "1) Loyihani o'rganish va kod qidiruvda search_code(query='<nom>', "
-    "mode='paths') bilan fayl:qator ro'yxatini ol, keyin faqat shu oralikni "
-    "read_code_window(lines<=60) bilan o'qi. BUTUN FAYLNI o'qima va javobga butun "
-    "faylni kiritma — faqat kerakli 10-30 qator. "
-    "2) Bog'liqlik/DB tekshiruvi: inspect_dependencies, inspect_sqlite_database. "
-    "3) Test uchun run_project_tests(framework='auto', kerak bo'lsa target/keyword); "
-    "xato chiqsa o'sha qatorni read_code_window bilan ko'rib chiq. "
-    "4) Git: o'qish git_status/git_diff/git_log; yozish va rollback git_ops(action=...) "
-    "orqali (add, commit, branch_create, checkout, pull, push, stash, patch_save, "
-    "patch_apply, restore_files, rollback_all, revert_last_commit). Kod o'zgartirishdan "
-    "oldin git_ops(action='patch_save') bilan rollback nuqtasi yarat va git_diff bilan "
-    "patch preview ko'rsat. "
-    "5) Dev-server: start_dev_server(name, command, port=...); holatni "
-    "list_dev_servers ko'rsatadi, log kerak bo'lsa read_dev_server_log("
-    "pattern='error', lines=30), qayta ochish restart_dev_server, to'xtatish "
-    "stop_dev_server. "
-    "Javoblarda uzun log/diff ko'chirm — 3-5 band xulosa yetarli. Yozish/rollback, "
-    "server amallari va test ishga tushirish tasdiq talab qiladi (o'qish amallari "
-    "talab qilmaydi)."
 )
 
 # Mobil (telefon) suhbatiga qo'shiladigan qisqa yo'riqnoma. Faqat
 # process_message(origin='mobile') da SYSTEM_PROMPT'ga ulanadi.
 # ESKIRTILGAN: telefonni masofadan boshqaruvchi mobile_* tool'lari - mobil
-# ilova artiq TCP hub'ga ulanmaydi, telefon amallari faqat telefon ichida
+# ilova bulutga ulanadi, telefon amallari faqat telefon ichida
 # (mahalliy Accessibility servisi) bajariladi.
 _MOBILE_NOTE_PROMPT = (
     "\n\n# MOBIL REJIM (TELEFON)\n"
     "Hozir foydalanuvchi sening Yuna mobil ilovang orqali (telefon) yozmoqda. "
-    "Sening miyang laptop'da (hub) ishlaydi - xotira va suhbat tarixi Telegram/desktop "
+    "Sening miyang laptop'da ishlaydi - xotira va suhbat tarixi Telegram/desktop "
     "bilan BITTANING O'ZI (umumiy). \n"
     "Telefon ekranini bosib boshqara olmaysan (uloq telefon amali yo'q) - "
     "bunday narsa so'ralsa, telefon ilovasining o'zidagi boshqaruvni ishlatishni "
@@ -335,47 +279,19 @@ _CORE_TOOLS = {
     "list_running_apps", "find_file", "run_terminal_command",
 }
 
-# Dasturchi tool'lari 3 ta kichik guruhga bolingan: xabar faqat "git" haqida
-# bo'lsa boshqa guruh sxemalari yuborilmaydi (aks holda har bir so'rov tokeni
-# bir necha barobar oshadi).
-_GIT_TOOLS = {"git_status", "git_diff", "git_log", "git_ops"}
-_DEBUG_TOOLS = {
-    "run_project_tests", "search_code", "read_code_window",
-    "inspect_dependencies", "inspect_sqlite_database",
-}
-_SERVER_TOOLS = {
-    "start_dev_server", "list_dev_servers",
-    "read_dev_server_log", "stop_dev_server", "restart_dev_server",
-}
-
 _TOOL_ROUTES: list[tuple[str, set[str]]] = [
-    (r"\bgit\b|commit|push\b|pull\b|merge|rebase|branch|diff|patch|rollback|stash|revert|repositor|head\b",
-     _GIT_TOOLS),
-    (r"test|debug|traceback|pytest|jest|vitest|\bnpm\b|unit\b|qaysi fayl|qayerda yozilgan|koddan qidir|indeks|\bindex\b|loyiha xaritasi|dependenc|paket|pip\b|sqlite|database|ma'lumotlar bazas|schema|\.db\b",
-     _DEBUG_TOOLS),
-    (r"dev.?server|localhost|\bserver\b|\bport\s?\d{3,5}\b|5173|3000|8000|5000|loglar|loglarni|uptime|qayta ishga tushir",
-     _SERVER_TOOLS),
     (r"esla|esda|xotira|unut|remember|forget",
      {"save_memory", "search_memories", "list_memories", "delete_memory"}),
     (r"fayl|papka|qidir|top|o'qiy|oqiy|saqla|yoz|faylni|disk|hujjat|\bpdf\b|docx|klip",
      {"read_file", "write_file", "list_dir", "search_files", "list_drives",
       "get_file_info", "delete_file", "delete_folder"}),
-    (r"notepad|matn yoz|jonli terish|terish",
-     {"type_live_notepad", "write_file"}),
-    (r"obsidian|vault|note|bilim bazas|kundalik|daily",
-     {"obsidian_read_note", "obsidian_create_note", "obsidian_update_note",
-      "obsidian_delete_note", "obsidian_search_notes", "obsidian_list_notes",
-      "obsidian_create_daily_note"}),
     (r"skrinshot|ekran|screen", {"take_and_send_screenshot", "analyze_screenshot",
-                                 "get_screen_size", "record_screen"}),
+                                 "record_screen"}),
     (r"kamera|cam|kameran", {"take_camera_photo", "analyze_camera"}),
-    (r"yuz|yuzlar|face|tanib ol|tanish|nechta odam|kim bor|kimga o'xshay", {"recognize_face", "analyze_camera"}),
     # Ovoz qulfi (voiceprint) - musiqa/volume rule'idan OLDIN turadi, lekin
     # routelar yig'indi bo'lgani uchun ikkalasi ham qoplanadi.
     (r"voice ?print|ovoz ?qulf|qulf.?ni ovoz|ovoz.?bilan (och|qulfl)|ovozimni (tanib|tan)|quloq ?qulf|voice ?lock",
      {"manage_voice_lock"}),
-    (r"loyiha|vs ?code|kod|project|fayllar daraxti|tree",
-     {"search_code", "read_code_window", "inspect_dependencies"}),
     (r"terminal|buyruq|command|bajar|skript|pip|git ",
      {"run_terminal_command", "open_app"}),
     (r"och|ishga tush|launch|start.*(app|dastur)", {"open_app", "open_url"}),
@@ -385,8 +301,7 @@ _TOOL_ROUTES: list[tuple[str, set[str]]] = [
     (r"cpu|ram|xotira|batareya|zaryad|tizim holati|system stats|lag|qotib|protsessor",
      {"get_system_stats", "get_top_processes"}),
     (r"o'chir|quvvat|shutdown|vir|o'chish|qayta ishga|restart|uxlat|sleep|hibernate|blok|lock|hisobdan|logoff",
-     {"shutdown_system", "restart_system", "sleep_system", "hibernate_system",
-      "lock_workstation", "logoff_system", "cancel_shutdown", "power_ops"}),
+     {"cancel_shutdown", "power_ops"}),
     # Uyg'onish (wake) so'zlari: foydalanuvchi 'laptop o'chiq/uxloq turganda
     # botni yoq' haqida so'rasa aynan shu tool kerak.
     (r"uyg'?on|uygon|wake|uxloq|uxlay|tiril|\btok\b|zaryad",
@@ -400,16 +315,11 @@ _TOOL_ROUTES: list[tuple[str, set[str]]] = [
     (r"nusxa|clipboard|bufer|bildirishnoma|notification|eslatma",
      {"read_clipboard", "write_clipboard", "show_notification"}),
     (r"oyna|window|pencere|oldin.*chiq|minimiz|fokus",
-     {"list_windows", "focus_window", "window_action",
-      "move_resize_window", "minimize_all_windows"}),
-    (r"sichqon|bos|nokat|mous|kurser|kursordan|tugma bas|klaviatura|yozish",
-     {"move_mouse_to", "type_text",
-      "press_key", "press_hotkey", "get_screen_size", "analyze_screenshot"}),
+     {"list_windows", "focus_window", "window_action"}),
+    (r"bos|nokat|tugma bas|klaviatura|yozish",
+     {"type_text", "press_key", "press_hotkey", "analyze_screenshot"}),
     (r"yozib ber|terish|type_text",
      {"type_text", "press_key", "press_hotkey"}),
-    (r"wifi|internet|tarmoq|network|ping|tezkor|speed|ip.?manzil|ulana",
-     {"get_wifi_status", "list_wifi_networks", "list_wifi_profiles", "connect_wifi",
-      "get_network_info", "ping_host", "get_internet_speed"}),
     (r"sayt|brauzer|browser|url|http|youtube|yutub|video.*qara|qidir.*internet|web"
      r"|onlayn|internet.*qidir|qidir.*onlayn|yangilik",
      {"open_url", "web_search", "read_url"}),
@@ -429,25 +339,6 @@ def _select_tools(user_text: str) -> list[dict]:
     return [_TOOL_BY_NAME[n] for n in selected if n in _TOOL_BY_NAME]
 
 
-# Oxirgi tanlangan dasturchi tool'lari - keyingi ("ha", "davom et" kabi qisqa)
-# xabarda ular yo'qolib qolmasligi uchun saqlanadi (sticky routing).
-_STICKY_DEV_TOOLS: dict[int, set[str]] = {}
-_DEV_TOOL_POOL = _GIT_TOOLS | _DEBUG_TOOLS | _SERVER_TOOLS
-_STICKY_LIMIT = 8
-
-
-def _apply_sticky_tools(user_id: int, selected: set[str]) -> set[str]:
-    """Oldingi xabarda ishlatilgan dasturchi tool'larini hozirgi to'plamga qo'shadi."""
-    sticky = _STICKY_DEV_TOOLS.get(user_id, set())
-    return selected | {name for name in sticky if name in _TOOL_BY_NAME}
-
-
-def _update_sticky_tools(user_id: int, used_names: set[str]) -> None:
-    dev_used = {n for n in used_names if n in _DEV_TOOL_POOL}
-    if dev_used:
-        previous = _STICKY_DEV_TOOLS.get(user_id, set())
-        merged = list(previous | dev_used)
-        _STICKY_DEV_TOOLS[user_id] = set(merged[-_STICKY_LIMIT:])
 
 
 def _merge_tools(selected_tools: list[dict], response) -> list[dict]:
@@ -483,72 +374,15 @@ def _execute_tool_with_timeout(name: str, arguments: dict, user_id: int) -> str:
         )
 
 
-# ---- Ko'p mashinali marshrutlash: har foydalanuvchining faol qurilma maqsadi ----
-# "local" - bu (hub) mashina; aks holda - agent device_id.
-_user_target: dict[int, str] = {}
-
-
-def set_target(user_id: int, device_id: str) -> None:
-    _user_target[user_id] = device_id
-
-
-def get_target(user_id: int) -> str:
-    return _user_target.get(user_id, "local")
-
-
-def current_targets() -> dict[int, str]:
-    return dict(_user_target)
-
-
-def _save_remote_file(filename: str, data: bytes) -> str | None:
-    """Agent'dan kelgan fayl baytlarini hub'dagi incoming papkaga yozadi."""
-    try:
-        os.makedirs(config.incoming_files_dir, exist_ok=True)
-        base = os.path.basename(filename) or "file"
-        stem, ext = os.path.splitext(base)
-        safe = f"{stem}_{uuid.uuid4().hex[:8]}{ext}"
-        path = os.path.join(config.incoming_files_dir, safe)
-        with open(path, "wb") as f:
-            f.write(data)
-        return path
-    except Exception as e:
-        logger.error("Kelgan faylni saqlab bo'lmadi (%s): %s", filename, e)
-        return None
-
-
 def _run_tool_for_target(name: str, arguments: dict, user_id: int) -> tuple[str, list[str]]:
-    """Tool'ni maqsad qurilmada bajaradi: mahalliy yoki (agar target agent bo'lsa)
-    tarmoq orqali. Qaytaradi: (result_matn, yuboriladigan_fayllar_ro'yxati).
-    - role 'hub' bo'lmasa yoki target 'local' bo'lsa: avvalgidek MAHALLIY bajaradi.
-    - aks holda: hub.dispatch_tool orqali agent'da bajaradi va kelgan fayllarni
-      incoming papkaga saqlab, ularning yo'lini qaytaradi."""
-    target = get_target(user_id)
-    if config.role != "hub" or target in (None, "", "local"):
-        result = _execute_tool_with_timeout(name, arguments, user_id)
-        files = (
-            [result]
-            if name in FILE_SEND_TOOLS and not str(result).startswith("Xato")
-            else []
-        )
-        return result, files
-
-    # Remote: agent'da bajarish.
-    from net.hub_server import get_hub
-    hub = get_hub()
-    if hub is None:
-        return "Xato: hub server ishga tushmagan (masofaviy qurilmaga buyruq yuborib bo'lmadi)", []
-    try:
-        result, files = hub.dispatch_tool(target, name, arguments, user_id)
-    except Exception as e:
-        logger.error("Masofaviy tool '%s' qurilmada (%s) bajarilmadi: %s", name, target, e)
-        return f"Xato: '{name}' '{target}' qurilmasida bajarilmadi: {e}", []
-
-    saved: list[str] = []
-    for fname, data in files:
-        path = _save_remote_file(fname, data)
-        if path:
-            saved.append(path)
-    return str(result), saved
+    """Tool'ni shu mashinada bajaradi. Qaytaradi: (natija_matni, fayllar_ro'yxati)."""
+    result = _execute_tool_with_timeout(name, arguments, user_id)
+    files = (
+        [result]
+        if name in FILE_SEND_TOOLS and not str(result).startswith("Xato")
+        else []
+    )
+    return result, files
 
 
 def _confirmation_message(call) -> str:
@@ -625,7 +459,6 @@ def process_message(user_id: int, text: str, origin: str = "telegram") -> AgentR
     # Faqat xabarga tegishli tool'larni yuboramiz - so'rov hajmini kamaytirish
     # uchun (Groq bepul TPM limiti: 8000 token/min)
     selected_names = {t["function"]["name"] for t in _select_tools(text)}
-    selected_names = _apply_sticky_tools(user_id, selected_names)
     selected_tools = [_TOOL_BY_NAME[n] for n in selected_names if n in _TOOL_BY_NAME]
 
     provider = get_active_provider()
@@ -715,7 +548,6 @@ def process_message(user_id: int, text: str, origin: str = "telegram") -> AgentR
             # Chaqirilgan tool'lar har doim to'plamda bo'lishi kerak (keyingi
             # raund ularni yana ko'rishi uchun) + xabar bo'yicha tanlanganlar
             round_tools = _merge_tools(selected_tools, response)
-            _update_sticky_tools(user_id, {call.name for call in response.tool_calls})
             response = _chat_with_retry(
                 provider, messages, tools=round_tools, max_tokens=plan.max_tokens
             )

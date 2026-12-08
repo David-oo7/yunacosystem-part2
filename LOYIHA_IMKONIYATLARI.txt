@@ -1,0 +1,544 @@
+================================================================================
+ YUNA — LOYIHA FUNKSIYALARI VA IMKONIYATLARI
+ (kod asosida tuzilgan to'liq ro'yxat)
+================================================================================
+
+Yangilangan sana: 2026-12-08
+Platforma: Windows 11 + Android 16 + Linux server (Render)
+Til: Python 3.12, Kotlin (Android)
+Asosiy g'oya: bitta AI yordamchi — Telegram bot, userbot, ish stoli kompanioni,
+Android launcher va bulutli backend — hammasi bitta "Yuna" xarakteri atrofida.
+
+
+--------------------------------------------------------------------------------
+1. LOYIHA NIMADAN IBORAT
+--------------------------------------------------------------------------------
+
+  Komponent                     Nima qiladi
+  ----------------------------  ------------------------------------------------
+  Telegram bot                  Kompyuterni masofadan boshqaradi (47 ta vosita)
+  Userbot (sizning akkauntingiz) Sizning nomingizdan javob beradi, muhim
+                                xabarlarni sizga yetkazadi
+  Backend server (FastAPI)      REST API, WebSocket, Telegram webhook, xotira
+  Ish stoli kompanioni          PySide6 animatsiyali qiz, ovoz/yuz qulfi
+  Android launcher              Telefon uchun HOME ekran + AI suhbat + eslatma
+
+
+--------------------------------------------------------------------------------
+2. YADRO: AI AGENT QANDAY ISHLAYDI
+--------------------------------------------------------------------------------
+
+  1) Siz tabiiy tilda yozasiz (o'zbek/rus/ingliz).
+  2) Xabar avval LOKAL filtrdan o'tadi:
+       - tayyor intentlar (salom, vaqt, sana, batareya, kalkulyator, dastur ochish)
+  3) Keyin LLM (AI modeli) vositalarni chaqiradi.
+  4) Vosita Windows'da bajariladi, natija modelga qaytadi.
+  5) Model yakuniy javobni beradi; xavfli amallar oldin tasdiq so'raydi.
+
+  Sozlamalar (config.yaml):
+    max_tool_rounds: 6          — bitta xabarda maksimal 6 ta vosita sikli
+    tool_timeout_seconds: 90    — bitta vosita uchun limit
+    llm_max_retries: 3          — tarmoq xatosida qayta urinish
+    memory_context_messages: 10 — modelga yuboriladigan oxirgi xabarlar
+    memory_context_limit: 5     — so'rovga mos xotiralar soni
+    local_engine_enabled: true  — lokal intentlar
+    local_cache_enabled: false  — semantik kesh (o'chirilgan)
+
+  Token tejash:
+    - vosita natijalari qisqartiriladi (2500-3000 belgi);
+    - vosita sxemalari guruhlarga bo'linib, faqat kerakli guruh yuboriladi.
+
+
+--------------------------------------------------------------------------------
+3. TELEGRAM BOT — BUYRUQLAR VA TUGMALAR
+--------------------------------------------------------------------------------
+
+  Buyruqlar:
+    /start          — boshlash
+    /menu           — asosiy menyu
+    /help           — yordam
+    /status         — bot holati
+    /stats          — tizim holati (CPU/RAM/disk/batareya)
+    /screenshot     — ekrandan skrinshot
+    /video          — kameradan 5 yoki 15 soniyalik video
+    /power          — quvvat menyusi (sleep, lock, hibernate, logoff...)
+    /music          — musiqa bo'limi
+    /router         — AI model router holati
+    /userbot        — userbot sozlamalari menyusi
+
+  Fayl brauzeri buyruqlari:
+    /pwd            — joriy papka
+    /ls             — papka ichini ko'rish
+    /cd <papka>     — papkaga o'tish
+    /get <fayl>     — faylni Telegram'ga yuborish
+    /find <nom>     — fayl qidirish
+
+  Tugmalar (menyu):
+    📸 Skrinshot, 📊 Tizim holati, 🎬 Kameradan video, 🎵 Musiqa,
+    Dasturlar, Quvvat, ❓ Yordam, Tahlil.
+
+  Media bilan ishlash:
+    - Rasm yuborilsa → vision AI tahlil qiladi (keyin savol berish mumkin);
+    - Hujjat yuborilsa → saqlanadi va xotiraga qo'shiladi;
+    - Ovozli xabar → Groq Whisper orqali matnga aylantiriladi va bajariladi;
+    - Bot javoblari ovozli ham bo'lishi mumkin (TTS).
+
+  Xavfsizlik: ALLOWED_USER_IDS ro'yxatida yo'q odam faqat
+  "Bu bot faqat egasiga xizmat qiladi" javobini oladi; vositalar ishlamaydi.
+
+
+--------------------------------------------------------------------------------
+4. 47 TA VOSITA (TOOL) — TO'LIQ RO'YXAT
+--------------------------------------------------------------------------------
+
+4.1 FAYLLAR
+  read_file              — faylni o'qish
+  write_file             — fayl yozish (ustidan yozish)
+  list_dir               — papka ro'yxati
+  search_files           — glob pattern bo'yicha qidirish
+  find_file              — barcha disklar bo'ylab global qidiruv
+                           (nom, kengaytma, kategoriya: rasm/video/qoshiq/ovozli,
+                            ichidagi matn, sana, hajm, sahifalash)
+  list_drives            — mavjud disklar (C:, D:, E:...)
+  get_file_info          — fayl/papka hajmi, turi, sanasi
+  send_file              — faylni Telegram'ga yuborish
+  delete_file            — faylni o'chirish (XAVFLI)
+  delete_folder          — papkani o'chirish (XAVFLI)
+
+4.2 TERMINAL VA DASTURLAR
+  run_terminal_command   — har qanday cmd/PowerShell buyrug'i (XAVFLI)
+  open_app               — dastur yoki faylni ochish
+  close_app              — jarayonni nomi bo'yicha yopish (XAVFLI)
+  list_running_apps      — ishlayotgan dasturlar ro'yxati
+
+4.3 TIZIM VA QUVVAT
+  get_system_stats       — CPU, RAM, disk, batareya, tarmoq, uptime
+  cancel_shutdown        — rejalashtirilgan o'chirishni bekor qilish
+  power_ops              — quvvat/uyg'onish: status, wake_capabilities,
+                           wake_schedule (07:30 / +45m, daily/once),
+                           wake_plan, wake_cancel, enable_wake_timers,
+                           sleep, hibernate, lock, logoff, shutdown, restart
+                           (alohida sleep/shutdown tool'lari shu ichiga
+                            birlashtirilgan — 6 ta takroriy sxema olib tashlandi)
+  control_volume         — ovoz: get/up/down/set/mute/unmute
+  set_brightness         — ekran yorqinligi 0-100%
+  get_brightness         — joriy yorqinlik
+  media_control          — playpause / next / prev / stop
+  read_clipboard         — clipboard matni
+  write_clipboard        — clipboard'ga yozish
+  show_notification      — Windows toast bildirishnoma
+
+4.4 OYNALAR, SICHQONCHA, KLAVIATURA
+  list_windows           — ochiq oynalar ro'yxati
+  focus_window           — oynani oldinga chiqarish
+  window_action          — minimize / maximize / restore / close
+  move_resize_window     — oynani ko'chirish va o'lchash
+  minimize_all_windows   — hamma oynani kichraytirish
+  get_screen_size        — ekran o'lchami
+  move_mouse_to          — sichqonchani ko'chirish
+  type_text              — fokusdagi dasturga matn terish
+  press_key              — bitta tugma (enter, tab, esc, f1-f12...)
+  press_hotkey           — kombinatsiya (ctrl+c, alt+f4, win+d...)
+  record_screen          — ekranni 1-60 soniya video qilib yuborish
+
+4.5 EKRAN, KAMERA, YUZ
+  take_and_send_screenshot — skrinshot olib yuborish
+  analyze_screenshot       — skrinshotni AI bilan tahlil qilish
+  take_camera_photo        — kameradan surat olib yuborish
+  analyze_camera           — kameradagi manzarani tahlil qilish
+  manage_voice_lock        — ovoz qulfi: status/enable/disable/
+                             set_threshold/remove
+
+4.6 JARAYONLAR
+  get_top_processes      — eng ko'p CPU/RAM yeyayotgan jarayonlar
+  get_process_details    — bitta jarayon haqida batafsil
+  kill_process           — jarayonni majburan o'chirish (XAVFLI)
+
+4.7 INTERNET VA BRAUZER
+  open_url               — URL'ni brauzerda ochish
+  web_search             — onlayn qidiruv (DuckDuckGo → Bing), matn natija
+  read_url               — sahifa matnini o'qish (HTML tozalanadi)
+
+4.8 MUSIQA
+  music_ops              — bitta vosita, 10 ta amal:
+                           search (YouTube/lokal), play, save, pause, stop,
+                           status, library_list, library_play, library_add,
+                           open_folder
+                           Zanjir: yt-dlp → HTML qidiruv → DuckDuckGo/Bing →
+                           mp3 → MCI ijro → memory/music_cache keshi
+
+4.9 XOTIRA
+  save_memory            — doimiy xotiraga yozish (maxfiy ma'lumot saqlanmaydi)
+  search_memories        — xotiralardan qidirish
+  list_memories          — xotiralar ro'yxati
+  delete_memory          — xotirani o'chirish (XAVFLI)
+
+5. YUNA XARAKTERI VA QOIDALARI (core/rules.py, userbot/rules.py)
+--------------------------------------------------------------------------------
+
+  - Ismi Yuna; o'zini inson deb ko'rsatmaydi, lekin jonli va iliq gapiradi.
+  - Asosiy til — o'zbek; suhbatdosh qaysi tilda yozsa, shu tilda javob beradi
+    (lotin/kirill/rus).
+  - O'zbek imlosi qat'iy tekshiriladi: h/x, o'/g', tutroq, qo'shib/aloqida
+    yozish, chiziqcha, unli almashuvi.
+  - Javob qisqa va tabiiy; murakkab savolga batafsil.
+  - Bilmasa — taxmin qilmaydi, xatosini tan oladi.
+  - Parol, API kalit, karta raqami — hech qachon oshkor qilinmaydi.
+  - Qaytarib bo'lmaydigan amallardan oldin tasdiq so'raydi.
+  - Xavfli yoki noqonuniy topshiriqlarni bajarmaydi.
+  - Kayfiyatga mos ohang: quvnoq, jiddiy yoki dalda beruvchi.
+
+  Userbot qo'shimcha qoidalari:
+    - O'zini Doston deb ko'rsatmaydi; "Dostonning yordamchisiman" deydi.
+    - "Botmisan?" desa halol javob beradi.
+    - 1-3 jumla, 1-2 emoji, takrorlanmaslik, tarixni hisobga olish.
+    - Doston nomidan muhim qaror qabul qilmaydi.
+
+
+--------------------------------------------------------------------------------
+6. XOTIRA TIZIMI
+--------------------------------------------------------------------------------
+
+  - SQLite: memory/agent.db — suhbat tarixi, xotiralar, amallar jurnali,
+    userbot sessiyalari va sozlamalari.
+  - Supabase (bulut): userbot snapshot, cloud xotira, sessiyani tiklash.
+  - Qatlamli xotira (memory/layered_memory.py):
+      * kunlik xotira (daily) — kundagi muhim gaplar avtomatik ajratiladi;
+      * oylik xotira (monthly) — kunliklardan jamlanadi;
+      * SQLite yoki PostgreSQL'da ishlaydi.
+  - Semantik kesh (memory/local_cache.py) O'CHIRILGAN
+    (config.yaml → local_cache_enabled: false): har savol LLM'ga boradi,
+    noto'g'ri takroriy javoblar xavfi kamayadi.
+  - Maxfiy ma'lumotlar (API kalit, parol, karta) xotiraga yozilmaydi.
+  - Vercel cron: /api/v1/cron/memory-rollup har kuni 19:05 da kunlik xotirani
+    jamlaydi.
+
+
+--------------------------------------------------------------------------------
+7. AI PROVAYDERLAR VA MODEL ROUTER
+--------------------------------------------------------------------------------
+
+  Faol provayder: yuna_backend (config.yaml → active_provider)
+    → https://yuna-backend.vercel.app (o'z backendimiz, OpenAI-mos)
+
+  Qo'llab-quvvatlanadigan provayderlar:
+    - yuna_backend  — o'z bulut backendimiz (asosiy)
+    - OpenRouter    — model router bilan (bepul modellar)
+    - Groq          — tez chat, Whisper (ovoz), vision
+
+  OpenRouter router (config.yaml → openrouter_registry):
+    - Nemotron 3 Ultra 550B (asosiy, 1M kontekst)
+    - Particle 1 (vision, 1M kontekst)
+    - Gemma 4 31B (tez, vision)
+    Har model uchun: vazifalar (chat/reasoning/coding/vision/fast/backup),
+    tool qo'llab-quvvatlashi, kontekst limiti, prioritet, fallback ro'yxati.
+    Router xatoni tasniflaydi (rate limit, timeout, auth) va zaxira modelga
+    o'tadi; har model statistikasi yuritiladi.
+    Rejimlar: auto / manual; openrouter_allow_paid: false (faqat bepul).
+
+  Vision: providers/vision.py — rasmni bir nechta provayder orqali tahlil
+  qiladi, biri ishlamasa keyingisiga o'tadi.
+
+  Backend `/api/v1/vision` — rasm tahlili markazlashtirilgan, mijozda vision
+  kaliti kerak emas.
+
+
+--------------------------------------------------------------------------------
+8. USERBOT — SIZNING TELEGRAM AKKOUNTINGIZ NOMIDAN
+--------------------------------------------------------------------------------
+
+  Nima qiladi:
+    - Siz band/uxlayotganingizda odamlarga sizning nomingizdan muloyim javob
+      beradi (o'zingizni siz deb ko'rsatmaydi).
+    - Muhim xabarlarni sizga darhol yetkazadi.
+
+  Akkaunt ulash:
+    - Telefon raqami → Telegram kodi → 2FA parol (bo'lsa).
+    - Sessiya Fernet bilan SHIFRLANIB bazaga yoziladi.
+    - Supabase'da snapshot saqlanadi; server qayta ishga tushsa sessiya
+      o'sha yerdan tiklanadi (Render'da fayl tizimi vaqtinchalik).
+    - Avtomatik sinxronlash (remote_store.start_autosync).
+
+  Sozlamalar (/userbot menyusi):
+    - Javoblar: ON/OFF
+    - Faqat shaxsiy chatlar: ON/OFF
+    - Pauza: siz o'zingiz javob yozgan chatda N daqiqa jim turadi (default 15)
+    - Chat qoidalari: oq ro'yxat (allow), qora ro'yxat (deny),
+      majburan ON, majburan OFF
+    - Holat, Uzish (tasdiq bilan), qayta ulash
+
+  Javob oqimi:
+    1) filtr: matnmi, buyruq emasmi, bot emasmi, o'zingiz emasmi, ruxsatmi;
+    2) tarix (oxirgi 8 xabar) + qoidalar prompti → AI;
+    3) maxfiy ma'lumotlar [maxfiy] bilan yashiriladi;
+    4) "o'qildi" belgisi + "yozmoqda..." indikatori;
+    5) tabiiy kechikish 1-4 soniya; uzun javob 2 bo'lakka bo'linadi;
+    6) birinchi javobda bir marta qisqa tanishtiruv;
+    7) AI ishlamasa — jim qolmaydi, FALLBACK_REPLY yuboradi.
+
+  Egaga hisobot (muhim xabarlar):
+    - aniqlanadigan mavzular: o'z joniga qasd/zarar, tahdid, firibgarlik,
+      pul, uchrashuv, shoshilinch, javobsiz qolgan;
+    - hisobotda: kim yozdi (ism + @username), xabar matni, Yuna javobi, sabab;
+    - bir chat uchun bir sabab bilan 10 daqiqada bir martadan ko'p emas.
+
+  Barqarorlik:
+    - ulanish uzilsa har 30 soniyada qayta ulanadi;
+    - 3 marta muvaffaqiyatsiz bo'lsa egasiga ogohlantirish yuboradi;
+    - /health HTTP endpoint (Render health check, UptimeRobot);
+    - keep-alive: o'zini har 10 daqiqada ping qilib, Render free rejimida
+      uxlab qolishdan saqlaydi.
+
+  Muhim: bir vaqtda laptopdagi bot ham polling qilmasligi kerak
+  (Telegram "Conflict" xatosi beradi).
+
+
+--------------------------------------------------------------------------------
+9. BACKEND SERVER (FastAPI)
+--------------------------------------------------------------------------------
+
+  Ishga tushirish: python -m server   (yoki AELIRA_ROLE=server python main.py)
+
+  Endpointlar:
+    GET    /                              — servis haqida
+    GET    /health                        — holat (rejim, provayder, bot)
+    POST   /api/v1/chat                   — {text, user_id, origin} → javob
+    POST   /api/v1/confirm                — xavfli amalni tasdiqlash
+    GET    /api/v1/history                — suhbat tarixi
+    GET    /api/v1/devices                — ulangan qurilmalar
+    POST   /api/v1/vision                 — rasm tahlili
+    GET    /v1/models                     — OpenAI-mos model ro'yxati
+    POST   /v1/chat/completions           — OpenAI-mos chat (stream bilan)
+    GET    /api/v1/cron/memory-rollup      — kunlik xotirani jamlash (cron)
+    GET    /api/v1/memory/daily           — kunlik xotira
+    DELETE /api/v1/memory/daily           — kunlik xotirani o'chirish
+    GET    /api/v1/memory/monthly         — oylik xotiralar
+    DELETE /api/v1/memory/monthly         — oylik xotirani o'chirish
+    POST   /api/v1/telegram/webhook/{secret} — Telegram webhook
+    WS     /ws/chat                       — real vaqt suhbat
+
+  Autentifikatsiya:
+    X-API-Key yoki Authorization: Bearer <kalit>;
+    BACKEND_API_KEY bo'sh bo'lsa API faqat localhost uchun ochiq.
+    ALLOWED_USER_IDS — ruxsat etilgan foydalanuvchilar; boshqasiga 403.
+
+  Swagger: /docs
+
+
+--------------------------------------------------------------------------------
+10. ISH STOLI KOMPANIONI (companion_desktop)
+--------------------------------------------------------------------------------
+
+  PySide6/Qt6 bilan chizilgan animatsiyali kiberpank qiz (Cyberpunk 2077
+  uslubi: neon, glow, ko'zlar kursorni kuzatadi, nafas olish animatsiyasi).
+
+  Boshqarish:
+    - chap tugma — qiz gapiradi / suhbat oynasi;
+    - sudrash — ekranda ko'chirish;
+    - o'ng tugma — menyu (o'lcham, doim tepada, yashirish, chiqish);
+    - tray belgisi.
+
+  Suhbat va media:
+    - AI bilan chat (o'z provayderingiz orqali);
+    - rasm biriktirib yuborish va vision tahlil;
+    - ovozli javob (TTS), ovoz tanlash: Madina, Ava, Aigul, Banu, Emma, Sardor.
+
+  Eslatmalar va reja:
+    - eslatma qo'shish / ko'rish / o'chirish;
+    - vaqtga reja qo'yish va bekor qilish (uyqu/uyg'onish);
+    - musiqa tinglash.
+
+  Qulflar va xavfsizlik:
+    - parol (PIN) bilan ekran qulfi; 3 xatodan keyin 60 soniya kutish;
+    - ovoz qulfi (voiceprint): 3 ta namuna yozib olish, bo'sagani sozlash,
+      qo'shimcha namuna qo'shish (5 tagacha), ovoz bilan ochish;
+    - yuz qulfi (--enroll-face): 3 ta namuna;
+    - noto'g'ri parol kiritilganda kamera suratga oladi va bosqinchilar
+      jurnaliga yozadi (5 kadrgacha);
+    - ovoz tanilmasa — rasm olinmaydi, faqat status yoziladi;
+    - router holati va test tugmasi.
+
+  Holat companion_desktop/config.json da saqlanadi (joylashuv, o'lcham,
+  tepada, ovoz holati).
+
+
+--------------------------------------------------------------------------------
+11. ANDROID LAUNCHER (launcher_app)
+--------------------------------------------------------------------------------
+
+  - Haqiqiy HOME launcher (Android 16, minSdk 26), paket com.yuna.launcher.
+  - Bosh ekran: soat, sana, ism, animatsiyali qahramon (7 holat × 4 kadr,
+    shaffof PNG; tizim devori ko'rinadi).
+  - App drawer: barcha ilovalar (127 tagacha sinovda), qidiruv, ochish.
+  - AI suhbat: onlayn provayder (OpenAI-mos) yoki oflayn qoidalar
+    (salom, vaqt/sana, ochish buyruqlari); internet yo'q bo'lsa "javob
+    uydura olmayman" deydi — soxta javob bermaydi.
+  - Ovoz: SpeechRecognizer (uz-UZ), Edge TTS uz-UZ-MadinaNeural (o'zbek
+    ovozi), internet bo'lmasa tizim TTS.
+  - Ovoz profili: shovqinni kamaytirish, VAD, ovoz tanish (192 o'lchamli
+    vektor), "Yuna" uyg'otish so'zi, 8 tugmali sozlash bo'limi.
+  - Xavfli amallar uchun biometrik/PIN tasdiq.
+  - Eslatmalar: AlarmManager (internetsiz, reboot'dan keyin tiklanadi),
+    kunlik takrorlash, bildirishnoma.
+  - Ovozli/matnli eslatma: "3 daqiqadan keyin ... eslat" kabi gaplarni
+    tushunadi (o'zbekcha NLU: "soat 18:30", "ertaga", "har kuni"...).
+  - Sozlamalar: provayder (base URL, model, API kalit — shifrlangan),
+    qahramon joylashuvi, ovoz tezligi/ohangi, fon.
+  - Xotira: Room (suhbat tarixi, sozlamalar, eslatmalar), migratsiyalar.
+  - Testlar: 88 JVM test + instrumented testlar (telefonda o'tkazilgan).
+
+
+--------------------------------------------------------------------------------
+12. OVOZ TIZIMI (TTS / STT)
+--------------------------------------------------------------------------------
+
+  Javobni ovozga aylantirish: edge-tts (uz-UZ-MadinaNeural).
+  → ijro: MCI (winmm) → playsound → os.startfile
+
+  - Tezlik va balandlik sozlanadi (config.yaml: tts_speed, tts_volume).
+  - 45 soniya limit, tarmoq xatosida qayta urinish (2 marta).
+  - Ovozdan matn: Groq Whisper (voice_ops).
+  - Mikrofon va tizim audiosini yozish (mic_ops, system_audio).
+  - Ovoz qulfi: voiceprint_ops (d-vector embedding, 256), kampanion va bot
+    orqali boshqariladi.
+
+
+--------------------------------------------------------------------------------
+13. XAVFSIZLIK
+--------------------------------------------------------------------------------
+
+  - ALLOWED_USER_IDS — faqat egasiga xizmat.
+  - dangerous_tools (8 ta) — ✅/❌ inline tasdiq, 600 soniya TTL:
+    delete_file, delete_folder, run_terminal_command, close_app,
+    power_ops, kill_process, delete_memory, forget_all_memories.
+  - _READONLY_ACTIONS — o'qish amallari tasdiq so'ramaydi.
+  - Userbot sessiyasi Fernet bilan shifrlanadi; kalit faqat .env da.
+  - Maxfiy ma'lumotlar AI'ga yuborishdan oldin [maxfiy] bilan yashiriladi.
+  - Fayl brauzeri: faqat ruxsat etilgan ildiz papkalar ichida.
+  - Loglar: memory/bot.log, rotatsiya ~2MB × 3; kalitlar log qilinmaydi.
+  - Kamera/mikrofon faqat ruxsat va aniq hodisada ishlaydi; doimiy yashirin
+    tinglash yo'q (Android'da ko'rinadigan bildirishnoma).
+
+
+--------------------------------------------------------------------------------
+14. O'RNATISH, ISHGA TUSHIRISH VA DEPLOY
+--------------------------------------------------------------------------------
+
+  Lokal (Windows):
+    python -m venv venv
+    venv\Scripts\activate
+    pip install -r requirements.txt
+    pip install -r requirements-desktop.txt   (kompanion uchun)
+    python scripts\key_setup.py --cli         (kalitlarni kiritish)
+    python main.py                            (bot)
+    python -m server                          (REST/WS + bot)
+    python companion_desktop\companion.py     (kompanion)
+
+  Bitta klik:
+    Yuna_Start.exe — bot + kompanionni fonga chiqaradi
+    Yuna_Stop.exe  — hammasini to'xtatadi
+    scripts\install_autostart.bat — kompyuter yoqilganda avtomatik ishga tushish
+
+  Bulut:
+    - Render: yuna-userbot (python -m userbot.worker), free, frankfurt,
+      autoDeploy; health check /health; env: TELEGRAM_BOT_TOKEN, OWNER_ID,
+      TG_API_ID, TG_API_HASH, SESSION_ENCRYPTION_KEY, BACKEND_API_KEY,
+      SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, USERBOT_REMOTE_STORE=1.
+    - Vercel: yuna-backend (server/app.py), 60 soniya limit, kunlik cron.
+    - Backend manzili: https://yuna-backend.vercel.app/health
+
+  Muhim env kalitlari:
+    TELEGRAM_BOT_TOKEN, OWNER_ID, ALLOWED_USER_IDS, TG_API_ID, TG_API_HASH,
+    SESSION_ENCRYPTION_KEY, GEMINI_API_KEY / GROQ_API_KEY /
+    OPENROUTER_API_KEY, BACKEND_API_KEY, SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY, VOICELAB_API_KEY,
+    COMPANION_PASSCODE, MUSIC_COOKIE_BROWSER.
+
+
+--------------------------------------------------------------------------------
+15. TESTLAR
+--------------------------------------------------------------------------------
+
+  Python (offline, tarmoqsiz):
+    python -m unittest discover -s tests
+    python -m pytest tests/ -q
+    Asosiy fayllar: orchestrator, safety, memory, cloud, music, web search,
+    power wake, voice lock/reply, voicelab, userbot, local responses,
+    model router.
+
+  Android:
+    .\gradlew.bat :app:testDebugUnitTest        (88 JVM test)
+    .\gradlew.bat :app:connectedDebugAndroidTest (qurilmada)
+    .\gradlew.bat :app:lintDebug
+
+  Userbot:
+    PYTHONIOENCODING=utf-8 python -m pytest -q tests/test_userbot.py
+
+
+--------------------------------------------------------------------------------
+16. HALOL CHEKLOVLAR (nimalar ISHLAMAYDI yoki shartli)
+--------------------------------------------------------------------------------
+
+  1) Kompyuter butunlay O'CHIQ (S5) turganda uni dastur yoqa olmaydi.
+     Faqat BIOS RTC alarm, Wake-on-AC yoki Wake-on-LAN bilan mumkin.
+     Tavsiya: o'chirmasdan sleep/hibernate + wake_schedule.
+  2) Bulut (Vercel) rejimida Windows vositalari yo'q: dastur ochish,
+     skrinshot, terminal, kamera ishlamaydi. To'liq funksiya uchun uy
+     serveri/VPS kerak.
+  3) Vercel Hobby funksiyalari qisqa muddatli — juda uzoq LLM javoblari
+     timeout bo'lishi mumkin.
+  4) YouTube yuklab olishda "Sign in to confirm you're not a bot" chiqishi
+     mumkin — MUSIC_COOKIE_BROWSER (chrome/edge/firefox) bilan hal qilinadi.
+  5) Userbot uchun Telegram API kalitlari (my.telegram.org) shart; bir vaqtda
+     ikki joyda polling "Conflict" beradi.
+  6) Ovoz tanish yagona xavfsizlik chorasi emas (voice cloning/replay);
+     shuning uchun kelishim + qayta tekshiruv + PIN/biometrika qatlami bor.
+  7) Android'da o'zbek TTS tizimda yo'q — Edge TTS onlayn ishlatiladi;
+     internetsiz tizim ovozi (bo'lsa) yoki ovozsiz.
+  8) Android launcher'da uchinchi tomon widgetlari yo'q, R8/minify o'chirilgan,
+     release APK debug kaliti bilan imzolangan.
+  9) OpenRouter'da faqat bepul modellar yoqilgan (openrouter_allow_paid: false).
+ 10) run_terminal_command xom buyruq bajaradi — allowlist tavsiya etiladi;
+     write_file'da yo'l cheklovi yo'q (faqat ishonchli muhitda ishlating).
+
+
+--------------------------------------------------------------------------------
+17. FAYL XARITASI (qayerdan nima topiladi)
+--------------------------------------------------------------------------------
+
+  main.py                       — bot ishga tushirish
+  config.yaml                   — asosiy sozlamalar (provayder, vositalar, TTS)
+  .env                          — maxfiy kalitlar (hech qachon commit qilinmaydi)
+  core/                         — orkestrator, vositalar reyestri, xavfsizlik,
+                                  qoidalar, lokal javoblar, konfiguratsiya
+  tools/                        — 24 ta vosita moduli (fayl, tizim, kamera,
+                                  musiqa, ovoz...)
+  bot/                          — Telegram handler, menyu, fayl brauzeri,
+                                  rasm tahlili, uyqu rejasi, userbot menyusi
+  userbot/                      — Telethon menejeri, qoidalar, baza, worker
+  server/                       — FastAPI ilova, servis qatlami, webhook
+  memory/                       — SQLite/Supabase xotira, qatlamli xotira, kesh
+  providers/                    — AI provayderlar va model router
+  companion_desktop/            — PySide6 ish stoli kompanioni
+  launcher_app/                 — Android Kotlin launcher
+  scripts/                      — yordamchi skriptlar
+  tests/                        — Python testlar
+  DOCUMENTATION.md              — to'liq texnik hujjat
+  README.md                     — foydalanuvchi qo'llanmasi
+
+================================================================================
+ XULOSA
+================================================================================
+
+  Yuna — bu bitta AI yordamchi emas, balki butun ekotizim:
+    • Windows kompyuterni Telegram orqali to'liq boshqarish (47 ta vosita);
+    • sizning Telegram akkauntingiz nomidan aqlli javob berish va muhim
+      xabarlarni yetkazish;
+    • ish stolida yashaydigan, ovoz va yuz bilan qulflanadigan kompanion;
+    • Android telefon uchun AI HOME launcher va eslatma tizimi;
+    • bulutli backend (REST/WS/webhook) va doimiy xotira.
+
+  Har bir tashqi xizmat uchun zaxira yo'l bor: AI ishlamasa lokal javob,
+  YouTube ishlamasa brauzer/kutubxona, internet yo'q bo'lsa oflayn qoidalar.
+  Shu sababli tizim bitta nosozlikda butunlay to'xtab qolmaydi.
+================================================================================

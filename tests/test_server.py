@@ -27,14 +27,9 @@ class ServerTestBase(unittest.TestCase):
         self.env.start()
         self.allowed = patch.object(config, "allowed_user_ids", set())
         self.allowed.start()
-        # AGENT_TOKEN bo'sh bo'lmasa backend_api_key unga tayanadi - testlarni
-        # izolyatsiya qilish uchun uni ham tozalaymiz.
-        self.agent_token = patch.object(config, "agent_token", "")
-        self.agent_token.start()
         self.client = TestClient(app)
 
     def tearDown(self):
-        self.agent_token.stop()
         self.allowed.stop()
         self.env.stop()
 

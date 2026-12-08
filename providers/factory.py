@@ -3,7 +3,7 @@ Provider Factory — yangilangan versiya.
 
 Rejadan:
   - Bitta OpenRouter API key orqali multi-model router (ai_router.py)
-  - Gemini va Groq — ixtiyoriy qo'shimcha (audio transkripsiya uchun Groq)
+  - Groq — ixtiyoriy qo'shimcha (audio transkripsiya uchun Groq)
   - cache_clear() — model/provider o'zgansa keshni tozalash
   - OpenRouter router rejimi AUTO standart
 
@@ -36,11 +36,6 @@ def _make_openrouter_simple():
     return OpenRouterProvider(config.openrouter_api_key, config.openrouter_model)
 
 
-def _make_gemini():
-    from providers.gemini_provider import GeminiProvider
-    return GeminiProvider(config.gemini_api_key, config.gemini_model)
-
-
 def _make_groq():
     from providers.groq_provider import GroqProvider
     return GroqProvider(config.groq_api_key, config.groq_model)
@@ -58,7 +53,6 @@ def _make_yuna_backend():
 _BUILDERS = {
     "openrouter-router": _make_openrouter_router,
     "openrouter":        _make_openrouter_simple,
-    "gemini":            _make_gemini,
     "groq":              _make_groq,
     "yuna_backend":      _make_yuna_backend,
 }
@@ -84,7 +78,7 @@ def _cache_key() -> str:
 def get_provider(name: str | None = None):
     """
     name berilmasa, config.active_provider ishlatiladi.
-    name: 'openrouter' | 'gemini' | 'groq'
+    name: 'openrouter' | 'groq' | 'yuna_backend'
     """
     if name:
         prov = name.lower()

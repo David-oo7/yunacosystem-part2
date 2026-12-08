@@ -405,5 +405,5 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def register(app: Application):
-    app.add_handler(CommandHandler(["userbot", "sozlamalar"], userbot_command))
+    app.add_handler(CommandHandler("userbot", userbot_command))
     app.add_handler(CallbackQueryHandler(handle_callback, pattern=r"^ub_"))
