@@ -99,6 +99,16 @@ def _ensure_tables(conn: sqlite3.Connection):
             UNIQUE(account_id, peer_id)
         )"""
     )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_chat_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_id INTEGER NOT NULL,
+            peer_id INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            text TEXT NOT NULL,
+            created_at REAL NOT NULL
+        )"""
+    )
 
 
 def init_db():
@@ -230,6 +240,7 @@ def import_snapshot(owner_tg_id: int, data: dict) -> bool:
             conn.execute("DELETE FROM userbot_settings WHERE account_id = ?", (old_id,))
             conn.execute("DELETE FROM userbot_chat_rules WHERE account_id = ?", (old_id,))
             conn.execute("DELETE FROM userbot_chat_state WHERE account_id = ?", (old_id,))
+            conn.execute("DELETE FROM userbot_chat_history WHERE account_id = ?", (old_id,))
             conn.execute(
                 "DELETE FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
             )
@@ -375,6 +386,7 @@ def delete_account(owner_tg_id: int):
             conn.execute("DELETE FROM userbot_settings WHERE account_id = ?", (account_id,))
             conn.execute("DELETE FROM userbot_chat_rules WHERE account_id = ?", (account_id,))
             conn.execute("DELETE FROM userbot_chat_state WHERE account_id = ?", (account_id,))
+            conn.execute("DELETE FROM userbot_chat_history WHERE account_id = ?", (account_id,))
         conn.execute(
             "DELETE FROM userbot_accounts WHERE owner_tg_id = ?", (int(owner_tg_id),)
         )
@@ -514,6 +526,60 @@ def mark_replied(account_id: int, peer_id: int):
                    last_reply_at = excluded.last_reply_at""",
             (int(account_id), int(peer_id), time.time()),
         )
+
+
+# ---- Suhbat tarixi (takrorlanmaslik va kontekst uchun) ----
+
+HISTORY_LIMIT = 8
+
+
+def add_history(account_id: int, peer_id: int, role: str, text: str):
+    """Chat tarixiga bitta xabarni yozadi va eski yozuvlarni qisqartiradi."""
+    body = " ".join((text or "").split())[:1000]
+    if not body:
+        return
+    with _db() as conn:
+        conn.execute(
+            """INSERT INTO userbot_chat_history
+                   (account_id, peer_id, role, text, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (int(account_id), int(peer_id), str(role), body, time.time()),
+        )
+        conn.execute(
+            """DELETE FROM userbot_chat_history
+               WHERE account_id = ? AND peer_id = ? AND id NOT IN (
+                   SELECT id FROM userbot_chat_history
+                   WHERE account_id = ? AND peer_id = ?
+                   ORDER BY id DESC LIMIT ?
+               )""",
+            (int(account_id), int(peer_id), int(account_id), int(peer_id),
+             HISTORY_LIMIT * 2),
+        )
+
+
+def get_history(account_id: int, peer_id: int, limit: int = HISTORY_LIMIT) -> list[dict]:
+    """Oxirgi xabarlar (eskisidan yangisiga) - LLM `messages` ko'rinishida."""
+    with _db() as conn:
+        rows = conn.execute(
+            "SELECT role, text FROM userbot_chat_history "
+            "WHERE account_id = ? AND peer_id = ? ORDER BY id DESC LIMIT ?",
+            (int(account_id), int(peer_id), max(1, int(limit))),
+        ).fetchall()
+    return [{"role": r["role"], "content": r["text"]} for r in reversed(rows)]
+
+
+def clear_history(account_id: int, peer_id: int | None = None):
+    with _db() as conn:
+        if peer_id is None:
+            conn.execute(
+                "DELETE FROM userbot_chat_history WHERE account_id = ?",
+                (int(account_id),),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM userbot_chat_history WHERE account_id = ? AND peer_id = ?",
+                (int(account_id), int(peer_id)),
+            )
 
 
 def clear_runtime_state(account_id: int, peer_id: int | None = None):

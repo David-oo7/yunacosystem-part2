@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from core.config import config
-from userbot import logic, store
+from userbot import logic, rules, store
 
 
 class UserbotStoreTestCase(unittest.TestCase):
@@ -83,6 +83,28 @@ class UserbotStoreTestCase(unittest.TestCase):
         store.mark_intro_sent(account_id, 42)
         self.assertEqual(store.get_chat_state(account_id, 42)["intro_sent"], 1)
 
+    def test_history_roundtrip_and_trim(self):
+        account_id = store.save_account(1, "+998901234567", "s", "")
+        store.add_history(account_id, 42, "user", "salom")
+        store.add_history(account_id, 42, "assistant", "salom, eshitaman")
+        history = store.get_history(account_id, 42)
+        self.assertEqual([m["role"] for m in history], ["user", "assistant"])
+        self.assertEqual(history[1]["content"], "salom, eshitaman")
+
+        for i in range(store.HISTORY_LIMIT * 3):
+            store.add_history(account_id, 42, "user", f"xabar {i}")
+        self.assertLessEqual(len(store.get_history(account_id, 42)), store.HISTORY_LIMIT)
+        self.assertEqual(store.get_history(account_id, 42)[-1]["content"],
+                         f"xabar {store.HISTORY_LIMIT * 3 - 1}")
+        # Boshqa chat tarixi aralashmaydi.
+        self.assertEqual(store.get_history(account_id, 43), [])
+
+    def test_delete_account_removes_history(self):
+        account_id = store.save_account(1, "+998901234567", "s", "")
+        store.add_history(account_id, 42, "user", "salom")
+        store.delete_account(1)
+        self.assertEqual(store.get_history(account_id, 42), [])
+
 
 class UserbotLogicTestCase(unittest.TestCase):
     def test_normalize_code_accepts_separators(self):
@@ -147,6 +169,32 @@ class UserbotLogicTestCase(unittest.TestCase):
         self.assertEqual(len(parts), logic.MAX_REPLY_PARTS)
         self.assertTrue(all(len(p) <= logic.MAX_REPLY_CHARS for p in parts))
         self.assertEqual(logic.split_reply("qisqa"), ["qisqa"])
+
+
+class UserbotRulesTestCase(unittest.TestCase):
+    def test_prompt_covers_key_rules(self):
+        prompt = rules.USERBOT_RULES
+        self.assertIn("Dostonning", prompt)
+        self.assertIn("siz", prompt)
+        self.assertIn("parol", prompt)
+        self.assertIn("suitsid", prompt)
+
+    def test_detect_alerts_by_topic(self):
+        self.assertIn("money", rules.detect_alerts("Menga 500 ming pul kerak edi"))
+        self.assertIn("fraud", rules.detect_alerts("Yutuq yutdingiz! Kod yuboring"))
+        self.assertIn("self_harm", rules.detect_alerts("Yashashni xohlamayman"))
+        self.assertIn("threat", rules.detect_alerts("Seni o'ldiraman"))
+        self.assertIn("meeting", rules.detect_alerts("Ertaga uchrashamizmi?"))
+        self.assertIn("urgent", rules.detect_alerts("Shoshilinch savol bor"))
+        self.assertEqual(rules.detect_alerts("Bugun havo qanday?"), [])
+        self.assertEqual(rules.detect_alerts(""), [])
+
+    def test_report_text_has_context(self):
+        text = rules.report_text("Ali (@ali)", "Pul yubor", "Doston o'zi javob beradi",
+                                 ["money", "meeting"])
+        self.assertIn("Ali (@ali)", text)
+        self.assertIn("pul yoki to'lov", text)
+        self.assertIn("Doston o'zi javob beradi", text)
 
 
 if __name__ == "__main__":

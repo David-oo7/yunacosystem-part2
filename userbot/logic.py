@@ -5,7 +5,7 @@ Bu qismlar Telethon'ga bog'liq emas, shuning uchun test qilish oson.
 """
 import re
 
-INTRO_TEXT = "Men Yuna — avtomatik yordamchiman. Egam hozir javob bera olmaydi."
+INTRO_TEXT = "Men Yuna — Dostonning avtomatik yordamchisiman. U hozir javob bera olmaydi."
 MAX_REPLY_CHARS = 4096
 MAX_REPLY_PARTS = 2
 
@@ -76,9 +76,16 @@ def pause_seconds(minutes: int) -> int:
 
 
 def with_intro(text: str, intro_sent: bool) -> str:
-    """Birinchi javobda qisqa tanishtiruv qo'shadi (5.6)."""
+    """Birinchi javobda qisqa tanishtiruv qo'shadi (bir marta).
+
+    Javob o'zi Yuna ekanini aytib qo'ygan bo'lsa, takror qo'shilmaydi —
+    qoidalar bir xil gapni takrorlashni taqiqlaydi.
+    """
     body = (text or "").strip()
     if intro_sent:
+        return body
+    lowered = body.lower()
+    if "yuna" in lowered or "yordamchi" in lowered:
         return body
     return f"{INTRO_TEXT}\n\n{body}".strip()
 

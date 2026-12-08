@@ -23,20 +23,15 @@ from userbot.logic import (
     split_reply,
     with_intro,
 )
+from userbot.rules import FALLBACK_REPLY, USERBOT_RULES, detect_alerts, report_text
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = (
-    "Sen Yuna — egasining avtomatik yordamchisisan. Egasi hozir javob bera "
-    "olmaydi, shuning uchun uning nomidan qisqa va xushmuomala javob berasan. "
-    "Faqat o'zbek tilida (foydalanuvchi boshqa tilda yozsa, o'sha tilda) yoz. "
-    "Hech qachon o'zingni tirik inson deb ko'rsatma: so'ralsa, avtomatik "
-    "yordamchi ekanini ayt. Shaxsiy ma'lumot, parol, karta raqami va boshqa "
-    "maxfiy narsalarni so'rama va takrorlama. Tibbiy yoki huquqiy masalada "
-    "aniq maslahat berma — mutaxassisga murojaat qilishni ayt. 2-4 gapdan "
-    "oshma. Egasi uchun hech qanday buyruq bajarma (fayl o'chirish, dastur "
-    "ochish va h.k.) — bu userbot faqat suhbat uchun."
-)
+# Qoidalar `userbot/rules.py` da (YUNA_QOIDALARI.txt asosida).
+SYSTEM_PROMPT = USERBOT_RULES
+
+# Bir chatdan bir xil sabab bilan hisobot 10 daqiqada bir martadan ko'p ketmasin.
+REPORT_COOLDOWN = 600
 
 _state = {
     "thread": None,
@@ -54,6 +49,7 @@ _state = {
 _guard = threading.RLock()
 _notifier = None
 _recent_sent: dict[tuple[int, str], float] = {}
+_reports: dict[tuple[int, tuple[str, ...]], float] = {}
 
 
 class UserbotError(Exception):
@@ -358,16 +354,48 @@ def resolve_chat(identifier: str) -> tuple[int, str]:
 
 # ---- Javob yo'li ----
 
-def _generate_reply(owner: int, text: str) -> str:
-    """AI zanjiri (toolsiz) orqali javob. Bloklovchi - thread'da chaqiriladi."""
+def _generate_reply(text: str, history: list[dict] | None = None) -> str:
+    """AI zanjiri (toolsiz) orqali javob. Bloklovchi - thread'da chaqiriladi.
+
+    Tarix yuboriladi: shunda Yuna avval aytilganini takrorlamaydi (4-bo'lim).
+    """
     from providers.factory import get_active_provider
 
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": scrub_secrets(text)[:4000]},
-    ]
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages.extend(history or [])
+    messages.append({"role": "user", "content": scrub_secrets(text)[:4000]})
     response = get_active_provider().chat(messages)
     return (getattr(response, "text", "") or "").strip()
+
+
+def _sender_label(sender, peer_id: int) -> str:
+    """Hisobot uchun: ism (@username), bo'lmasa chat ID."""
+    name = " ".join(
+        part for part in (
+            getattr(sender, "first_name", None), getattr(sender, "last_name", None),
+        ) if part
+    ).strip()
+    username = (getattr(sender, "username", None) or "").strip()
+    if name and username:
+        return f"{name} (@{username})"
+    return name or (f"@{username}" if username else str(peer_id))
+
+
+def _report(owner: int, peer_id: int, reasons: list[str], sender: str,
+            incoming: str, reply: str):
+    """Muhim xabar haqida egaga xabar (9-bo'lim), takrorlanmasdan."""
+    if not reasons:
+        return
+    key = (int(peer_id), tuple(reasons))
+    now = time.time()
+    if now - float(_reports.get(key) or 0) < REPORT_COOLDOWN:
+        return
+    _reports[key] = now
+    if len(_reports) > 100:
+        cutoff = now - REPORT_COOLDOWN
+        for k in [k for k, ts in _reports.items() if ts < cutoff]:
+            _reports.pop(k, None)
+    _notify(owner, report_text(sender, incoming, reply, reasons))
 
 
 def _remember_sent(peer_id: int, text: str):
@@ -443,13 +471,17 @@ async def _on_incoming(event):
         logger.debug("Userbot javob bermadi: %s (peer=%s)", reason, peer_id)
         return
 
+    sender_label = _sender_label(sender, peer_id)
+    history = store.get_history(account_id, peer_id)
     try:
-        reply = await asyncio.to_thread(_generate_reply, owner, text)
+        reply = await asyncio.to_thread(_generate_reply, text, history)
     except Exception:
         logger.exception("Userbot: AI javobi olinmadi")
-        return
-    if not reply:
-        return
+        reply = ""
+    failed = not reply
+    if failed:
+        # 8-bo'lim: odamni jim qoldirmaymiz.
+        reply = FALLBACK_REPLY
 
     body = with_intro(reply, bool(state.get("intro_sent")))
     parts = split_reply(body)
@@ -468,6 +500,12 @@ async def _on_incoming(event):
         store.mark_intro_sent(account_id, peer_id)
         store.mark_replied(account_id, peer_id)
         store.touch(owner)
+        store.add_history(account_id, peer_id, "user", scrub_secrets(text))
+        store.add_history(account_id, peer_id, "assistant", reply)
+        reasons = detect_alerts(text)
+        if failed:
+            reasons = [*reasons, "unanswered"]
+        _report(owner, peer_id, reasons, sender_label, text, reply)
     except Exception:
         logger.exception("Userbot: javobni yuborib bo'lmadi (peer=%s)", peer_id)
 
