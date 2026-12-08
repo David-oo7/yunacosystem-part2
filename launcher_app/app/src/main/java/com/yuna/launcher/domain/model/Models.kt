@@ -18,7 +18,7 @@ data class AppInfo(
 enum class MessageRole { USER, ASSISTANT, SYSTEM }
 
 /** Javob manbai - UI'da belgilash va offline/onlayn tahlili uchun. */
-enum class ReplySource { ONLINE, OFFLINE, COMMAND, ERROR, HUB }
+enum class ReplySource { ONLINE, OFFLINE, COMMAND, ERROR }
 
 /** Saqlangan suhbat xabati. */
 data class ChatMessage(
@@ -117,8 +117,7 @@ data class AssistantSettings(
     /** Nutq ohangi (0.5..2.0). */
     val speechPitch: Float = 1.0f,
     /**
-     * Onlayn o'zbek ovozi: internet bor bo'lsa javob avval VoiceLab (Windows
-     * ilovasidagi bilan bir xil ovoz), u ishlamasa Edge TTS
+     * Onlayn o'zbek ovozi: internet bor bo'lsa javob Edge TTS
      * (`uz-UZ-MadinaNeural`) da o'qiladi; bo'lmasa Android TTS'ga qaytadi.
      * Android'da o'zbek TTS yo'q, shuning uchun bu asosiy yo'l.
      */
@@ -156,24 +155,11 @@ data class AssistantSettings(
     val privacyNoticeSeen: Boolean = false,
     /** Tarixni suhbat kontekstiga olish uzunligi (xabarlar soni). */
     val contextMessages: Int = 8,
-    // ---- Laptop assistant (Tailscale hub) ----
-    /** So'rovlar laptopdagi Aelira hub'iga yuboriladimi (yoqilgan - AI bu yurtda). */
-    val hubEnabled: Boolean = false,
-    /** Hub manzili: Tailscale IP (100.x.y.z) yoki Tailnet hostname. */
-    val hubHost: String = "",
-    /** Hub TCP porti (Aelira default 8790). */
-    val hubPort: Int = 8790,
-    /** Foydalanuvchi identifikatori - hub allowed_user_ids ro'yxatidagi Telegram ID. */
-    val hubUserId: String = "",
 ) {
     /** AI provayderi to'la sozlanganmi (online rejim shartlaridan biri). */
     val aiConfigured: Boolean
         get() = aiProvider.lowercase() != "maxsus" ||
             (aiBaseUrl.isNotBlank() && aiModel.isNotBlank())
-
-    /** Laptop hub'iga ulanish uchun manzil to'la qo'yilganmi (token alohida tekshiriladi). */
-    val hubConfigured: Boolean
-        get() = hubEnabled && hubHost.isNotBlank() && hubUserId.isNotBlank()
 
     companion object {
         const val BACKGROUND_SYSTEM = "system"
@@ -189,8 +175,8 @@ data class AssistantSettings(
 
 /**
  * Mahalliy xotira (note) - foydalanuvchi "eslab qol" deb bergan ma'lumot.
- * [syncedAt] = 0 bo'lsa hali laptopga (Tailscale orqali) yuborilmagan
- * degani; muvaffaqiyatli MEM_PUSH'dan keyin vaqt belgisi qo'yiladi.
+ * [syncedAt] - eski sinxronizatsiya davridan qolgan vaqt belgisi
+ * (hozir faqat mahalliy saqlanadi).
  */
 data class Note(
     val id: Long = 0L,

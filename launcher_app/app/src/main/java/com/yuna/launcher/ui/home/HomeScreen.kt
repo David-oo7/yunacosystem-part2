@@ -73,8 +73,6 @@ import com.yuna.launcher.ui.theme.HudQuickTile
 import com.yuna.launcher.ui.theme.HudStatusChip
 import com.yuna.launcher.ui.theme.LauncherBackground
 import com.yuna.launcher.ui.theme.YunaCyan
-import com.yuna.launcher.ui.theme.YunaGreen
-import com.yuna.launcher.ui.theme.YunaRed
 import com.yuna.launcher.ui.theme.YunaText
 import com.yuna.launcher.ui.theme.YunaTextDim
 import com.yuna.launcher.ui.theme.glassSurface
@@ -144,8 +142,6 @@ fun HomeScreen(
         ) {
             HomeHeader(
                 userName = settings.userName,
-                hubEnabled = settings.hubEnabled,
-                hubConfigured = settings.hubConfigured,
                 batteryPercent = (battery * 100).toInt(),
                 onDrawer = { viewModel.setDrawerOpen(true) },
                 onSettings = onOpenSettings,
@@ -207,8 +203,6 @@ fun HomeScreen(
 @Composable
 private fun HomeHeader(
     userName: String,
-    hubEnabled: Boolean,
-    hubConfigured: Boolean,
     batteryPercent: Int,
     onDrawer: () -> Unit,
     onSettings: () -> Unit,
@@ -254,15 +248,6 @@ private fun HomeHeader(
         }
         Spacer(modifier = Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Hub chip'i faqat laptop ulanishi YOQILGAN bo'lsa ko'rinadi -
-            // aks holda sozlanmagan launcher'da ham "ulangan" degan yolg'on
-            // holat ko'rsatib turardi.
-            if (hubEnabled) {
-                HudStatusChip(
-                    text = if (hubConfigured) "Laptop ulangan" else "Laptop sozlanmagan",
-                    dotColor = if (hubConfigured) YunaGreen else YunaRed,
-                )
-            }
             HudStatusChip(text = "Batareya $batteryPercent%")
         }
     }

@@ -11,11 +11,6 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-# Yuna uchun tanlangan VoiceLab ovozi (o'zbek ayol ovozi). .env yoki
-# config.yaml dagi voicelab_voice_id ustidan yozadi.
-DEFAULT_VOICELAB_VOICE_ID = "voice_7b350d91-4e56-4bc3-869c-8cd6ba646c3c"
-
-
 class Config:
     def __init__(self):
         self._path = BASE_DIR / "config.yaml"
@@ -318,28 +313,13 @@ class Config:
         self.save()
 
     # ---- Ovoz (TTS) sozlamalari ----
-    # VoiceLab — o'zbek ovozi (tools/voicelab_tts.py). Kalit bo'lsa asosiy yo'l;
-    # bo'lmasa yoki xato bo'lsa edge-tts -> Windows SAPI zaxirasiga qaytadi.
-
-    @property
-    def tts_provider(self) -> str:
-        """'auto' (kalit bo'lsa VoiceLab), 'voicelab' yoki 'edge' (majburan)."""
-        val = str(self._data.get("tts_provider", "auto")).lower()
-        return val if val in ("auto", "voicelab", "edge") else "auto"
-
-    @tts_provider.setter
-    def tts_provider(self, value: str):
-        value = str(value or "auto").lower()
-        self._data["tts_provider"] = (
-            value if value in ("auto", "voicelab", "edge") else "auto"
-        )
-        self.save()
+    # Yagona zanjir: edge-tts (kalit kerak emas).
 
     @property
     def tts_speed(self) -> float:
-        """Ovoz tezligi 0.5-2.0 (VoiceLab `speed`; edge-tts foizga aylantiradi)."""
+        """Ovoz tezligi 0.5-2.0 (edge-tts foizga aylantiradi)."""
         load_dotenv(BASE_DIR / ".env", override=True)
-        raw = os.getenv("VOICELAB_SPEED", "").strip() or self._data.get("tts_speed", 1.0)
+        raw = os.getenv("TTS_SPEED", "").strip() or self._data.get("tts_speed", 1.0)
         try:
             value = float(raw)
         except (TypeError, ValueError):
@@ -357,7 +337,7 @@ class Config:
 
     @property
     def tts_volume(self) -> int:
-        """Ijro balandligi 0-100 (Windows MCI orqali; VoiceLab API'da volume yo'q)."""
+        """Ijro balandligi 0-100 (Windows MCI orqali qo'llanadi)."""
         load_dotenv(BASE_DIR / ".env", override=True)
         raw = os.getenv("TTS_VOLUME", "").strip() or self._data.get("tts_volume", 100)
         try:
@@ -373,53 +353,6 @@ class Config:
         except (TypeError, ValueError):
             value = 100
         self._data["tts_volume"] = max(0, min(100, value))
-        self.save()
-
-    @property
-    def voicelab_api_key(self) -> str:
-        load_dotenv(BASE_DIR / ".env", override=True)
-        return os.getenv("VOICELAB_API_KEY", "").strip()
-
-    @property
-    def voicelab_voice_id(self) -> str:
-        load_dotenv(BASE_DIR / ".env", override=True)
-        return (
-            os.getenv("VOICELAB_VOICE_ID", "").strip()
-            or str(self._data.get("voicelab_voice_id", "")).strip()
-            or DEFAULT_VOICELAB_VOICE_ID
-        )
-
-    @voicelab_voice_id.setter
-    def voicelab_voice_id(self, value: str):
-        self._data["voicelab_voice_id"] = str(value or DEFAULT_VOICELAB_VOICE_ID)
-        self.save()
-
-    @property
-    def voicelab_language(self) -> str:
-        load_dotenv(BASE_DIR / ".env", override=True)
-        return (
-            os.getenv("VOICELAB_LANGUAGE", "").strip()
-            or str(self._data.get("voicelab_language", "")).strip()
-            or "uz"
-        )
-
-    @voicelab_language.setter
-    def voicelab_language(self, value: str):
-        self._data["voicelab_language"] = str(value or "uz")
-        self.save()
-
-    @property
-    def voicelab_model_id(self) -> str:
-        """Bo'sh = VoiceLab standart modeli ('lison')."""
-        load_dotenv(BASE_DIR / ".env", override=True)
-        return (
-            os.getenv("VOICELAB_MODEL_ID", "").strip()
-            or str(self._data.get("voicelab_model_id", "")).strip()
-        )
-
-    @voicelab_model_id.setter
-    def voicelab_model_id(self, value: str):
-        self._data["voicelab_model_id"] = str(value or "")
         self.save()
 
     @property

@@ -18,7 +18,6 @@ import android.util.Log
 import com.yuna.launcher.assistant.SpeechSink
 import com.yuna.launcher.domain.model.AssistantSettings
 import com.yuna.launcher.voice.edge.EdgeTts
-import com.yuna.launcher.voice.voicelab.VoiceLabTts
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -164,9 +163,8 @@ class VoiceManager(context: Context) : SpeechSink {
 
     /**
      * Ovozli javob zanjiri:
-     *  1. internet bor -> VoiceLab (Windows ilovasidagi BIR XIL ovoz);
-     *  2. VoiceLab ishlamasa -> Edge TTS (MadinaNeural, o'zbek);
-     *  3. sintez/play xatosi yoki internet yo'q -> Android TTS (mavjud til).
+     *  1. internet bor -> Edge TTS (MadinaNeural, o'zbek);
+     *  2. sintez/play xatosi yoki internet yo'q -> Android TTS (mavjud til).
      * Android'da o'zbek TTS yo'qligi sababli (Google TTS `uz` ni qo'llab-
      * quvvatlamaydi) onlayn ovoz ASOSIY yo'l.
      */
@@ -176,16 +174,7 @@ class VoiceManager(context: Context) : SpeechSink {
             Log.i(TAG, "Onlayn TTS boshlandi: ${text.length} belgi, rate=${edgeRate}, pitch=${edgePitch}")
             edgeJob?.cancel()
             edgeJob = ioScope.launch {
-                // 1) VoiceLab — Windows ilovasi bilan bir xil ovoz.
-                val voiceLab = runCatching { VoiceLabTts().synthesize(text, speed = edgeRate) }
-                if (voiceLab.isSuccess) {
-                    Log.i(TAG, "VoiceLab tayyor: ${voiceLab.getOrThrow().size} bayt wav")
-                    playAudio(voiceLab.getOrThrow(), "wav", text)
-                    return@launch
-                }
-                Log.w(TAG, "VoiceLab javob bermadi - Edge TTS'ga o'tamiz", voiceLab.exceptionOrNull())
-
-                // 2) Edge TTS — zaxira onlayn ovoz.
+                // Edge TTS — onlayn ovoz.
                 val audio = runCatching {
                     EdgeTts().synthesize(
                         text,

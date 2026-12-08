@@ -80,7 +80,7 @@ def _play_mci(path: str, block: bool, max_wait: float,
         return False
     if volume is not None:
         # Ovoz balandligi faqat ijro qurilmasida qo'llanadi; xato bo'lsa
-        # ovoz baribir yangraydi (VoiceLab API'da volume parametri yo'q).
+        # ovoz baribir yangraydi.
         _set_volume(alias, volume)
     err, _msg = _mci(f"play {alias}")
     if err:

@@ -1,8 +1,6 @@
 package com.yuna.launcher
 
 import com.yuna.launcher.assistant.AppGateway
-import com.yuna.launcher.assistant.HubGateway
-import com.yuna.launcher.assistant.HubResult
 import com.yuna.launcher.assistant.SpeechSink
 import com.yuna.launcher.assistant.online.HttpResp
 import com.yuna.launcher.assistant.online.HttpTransport
@@ -71,7 +69,6 @@ class FakeSettingsRepository(initial: AssistantSettings = AssistantSettings()) :
     private val flow = MutableStateFlow(initial)
     override val settings: StateFlow<AssistantSettings> = flow.asStateFlow()
     var apiKey: String = ""
-    var hubToken: String = ""
     var prefs: MutableMap<String, String> = mutableMapOf()
 
     override suspend fun update(transform: (AssistantSettings) -> AssistantSettings) {
@@ -85,14 +82,6 @@ class FakeSettingsRepository(initial: AssistantSettings = AssistantSettings()) :
     override suspend fun readApiKey(): String = apiKey
 
     override fun isApiKeySet(): Boolean = apiKey.isNotBlank()
-
-    override suspend fun saveHubToken(token: String) {
-        hubToken = token
-    }
-
-    override suspend fun readHubToken(): String = hubToken
-
-    override fun isHubTokenSet(): Boolean = hubToken.isNotBlank()
 
     override suspend fun setPreference(key: String, value: String) {
         prefs[key] = value
@@ -242,52 +231,17 @@ class FakeTransport(
 fun app(pkg: String, label: String, activity: String = "$pkg.MainActivity") =
     AppInfo(packageName = pkg, activityName = activity, label = label)
 
-/** Xotira (notes) repository'ining in-memory fake'i (LaptopDataSync testlari uchun). */
+/** Xotira (notes) repository'ining in-memory fake'i. */
 class FakeNoteRepository : NoteRepository {
     private val items = ArrayList<Note>()
     private var nextId = 1L
 
     override suspend fun add(text: String): Long {
         val id = nextId++
-        items += Note(id = id, text = text, createdAt = id, syncedAt = 0L)
+        items += Note(id = id, text = text, createdAt = id)
         return id
     }
 
-    override suspend fun unsynced(): List<Note> = items.filter { it.syncedAt == 0L }.sortedBy { it.id }
-
-    override suspend fun markSynced(ids: List<Long>) {
-        ids.toSet().let { set ->
-            items.replaceAll { if (it.id in set) it.copy(syncedAt = 999L) else it }
-        }
-    }
-
-    override suspend fun countUnsynced(): Int = items.count { it.syncedAt == 0L }
-
     /** Test tekshiruvi uchun barcha xotiralar. */
     fun all(): List<Note> = items.toList()
-}
-
-/** [HubGateway] fake'i - pushMemories natijasini oldindan belgilash mumkin. */
-class FakeHubGateway(
-    var result: HubResult = HubResult.Synced(0),
-) : HubGateway {
-    var lastHost: String = ""
-    var lastUserId: String = ""
-    var lastMemories: List<Map<String, Any?>> = emptyList()
-    var pushCalls = 0
-
-    override suspend fun pushMemories(
-        host: String,
-        port: Int,
-        token: String,
-        userId: String,
-        memories: List<Map<String, Any?>>,
-        timeoutMs: Int,
-    ): HubResult {
-        pushCalls++
-        lastHost = host
-        lastUserId = userId
-        lastMemories = memories
-        return if (result is HubResult.Synced) HubResult.Synced(memories.size) else result
-    }
 }

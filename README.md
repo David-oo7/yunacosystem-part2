@@ -338,7 +338,6 @@ companion_desktop/companion.py  SpeakWorker
 Sozlamalar (`config.yaml`):
 
 - `voice_reply_default: true` — bot javoblari uchun umumiy holat;
-- `tts_provider: edge`;
 - `tts_voice: uz-UZ-MadinaNeural` (erkak ovozi: `uz-UZ-SarvarNeural`);
 - `tts_speed` (0.5-2.0), `tts_volume` (0-100).
 

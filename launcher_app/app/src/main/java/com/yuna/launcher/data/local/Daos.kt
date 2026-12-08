@@ -129,16 +129,6 @@ interface NoteDao {
     @Insert
     suspend fun insert(entity: NoteEntity): Long
 
-    /** Hali laptopga yuborilmagan xotiralar (eng eski birinchi). */
-    @Query("SELECT * FROM notes WHERE synced_at = 0 ORDER BY created_at ASC")
-    suspend fun unsynced(): List<NoteEntity>
-
-    @Query("SELECT COUNT(*) FROM notes WHERE synced_at = 0")
-    suspend fun countUnsynced(): Int
-
     @Query("SELECT * FROM notes ORDER BY created_at DESC")
     fun observeAll(): Flow<List<NoteEntity>>
-
-    @Query("UPDATE notes SET synced_at = :ts WHERE id IN (:ids)")
-    suspend fun markSynced(ids: List<Long>, ts: Long)
 }

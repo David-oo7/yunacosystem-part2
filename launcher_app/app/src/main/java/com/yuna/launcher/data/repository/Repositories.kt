@@ -104,14 +104,6 @@ class SettingsRepositoryImpl(
 
     override suspend fun readApiKey(): String = secrets.getString(SecretStore.KEY_AI_API)
 
-    override suspend fun saveHubToken(token: String) {
-        secrets.putString(SecretStore.KEY_HUB_TOKEN, token.trim())
-    }
-
-    override suspend fun readHubToken(): String = secrets.getString(SecretStore.KEY_HUB_TOKEN)
-
-    override fun isHubTokenSet(): Boolean = secrets.getString(SecretStore.KEY_HUB_TOKEN).isNotBlank()
-
     override suspend fun setPreference(key: String, value: String) {
         prefsDao.put(UserPreferenceEntity(key = key, value = value, updatedAt = System.currentTimeMillis()))
     }
@@ -124,8 +116,7 @@ class SettingsRepositoryImpl(
 }
 
 /**
- * Room asosidagi mahalliy xotira (notes). "eslab qol" bilan qo'shiladi,
- * Tailscale ulanganda LaptopDataSync unsynced() larni yuborib markSynced qiladi.
+ * Room asosidagi mahalliy xotira (notes). "eslab qol" bilan qo'shiladi.
  */
 class NoteRepositoryImpl(
     private val db: YunaDatabase,
@@ -139,13 +130,6 @@ class NoteRepositoryImpl(
         return noteDao.insert(NoteEntity(text = clean, createdAt = clock(), syncedAt = 0L))
     }
 
-    override suspend fun unsynced(): List<Note> = noteDao.unsynced().map { it.toDomain() }
-
-    override suspend fun markSynced(ids: List<Long>) {
-        if (ids.isNotEmpty()) noteDao.markSynced(ids, clock())
-    }
-
-    override suspend fun countUnsynced(): Int = noteDao.countUnsynced()
 }
 
 /** O'rnatilgan ilovalar (PackageManager) + sevimlilar (Room). */

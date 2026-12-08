@@ -60,12 +60,8 @@ gemini_model: gemini-2.5-flash
 groq_model: whisper-large-v3
 voice_reply_default: true
 tts_voice: uz-UZ-MadinaNeural
-tts_provider: edge
 tts_speed: 1.0
 tts_volume: 100
-voicelab_voice_id: voice_7b350d91-4e56-4bc3-869c-8cd6ba646c3c
-voicelab_language: uz
-voicelab_model_id: ''
 dangerous_tools:
 - delete_file
 - delete_folder

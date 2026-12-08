@@ -263,7 +263,6 @@ db_path: memory/agent.db
 local_engine_enabled: true
 local_cache_enabled: false
 local_cache_threshold: 0.88
-tts_provider: edge
 tts_voice: uz-UZ-MadinaNeural
 ```
 

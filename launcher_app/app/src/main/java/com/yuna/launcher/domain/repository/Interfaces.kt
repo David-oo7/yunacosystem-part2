@@ -5,7 +5,6 @@ import com.yuna.launcher.domain.model.AssistantSettings
 import com.yuna.launcher.domain.model.ChatMessage
 import com.yuna.launcher.domain.model.FavoriteApp
 import com.yuna.launcher.domain.model.MessageRole
-import com.yuna.launcher.domain.model.Note
 import com.yuna.launcher.domain.model.ReplySource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,13 +46,6 @@ interface SettingsRepository {
     /** Kalit sozlanganmi (UI faqat shu holatni ko'rsatadi, kalitni emas). */
     fun isApiKeySet(): Boolean
 
-    /** Laptop hub tokeni (EncryptedSharedPreferences); bo'saq o'chiriladi. */
-    suspend fun saveHubToken(token: String)
-
-    suspend fun readHubToken(): String
-
-    fun isHubTokenSet(): Boolean
-
     suspend fun setPreference(key: String, value: String)
 
     suspend fun preference(key: String, default: String = ""): String
@@ -72,20 +64,8 @@ interface AppRepository {
     suspend fun favoritePackages(): Set<String>
 }
 
-/**
- * Mahalliy xotira (notes) - "eslab qol" buyrug'i bilan saqlanadi va Tailscale
- * ulanganda MEM_PUSH orqali laptopga uzatiladi (syncedAt belgisi bilan).
- */
+/** Mahalliy xotira (notes) - "eslab qol" buyrug'i bilan saqlanadi. */
 interface NoteRepository {
-    /** Yangi xotirani qo'shadi (syncedAt=0 - hali yuborilmagan) va id qaytaradi. */
+    /** Yangi xotirani qo'shadi va id qaytaradi. */
     suspend fun add(text: String): Long
-
-    /** Hali laptopga yuborilmagan xotiralar (eng eski birinchi). */
-    suspend fun unsynced(): List<Note>
-
-    /** Berilgan id'larni "yuborildi" deb belgilaydi. */
-    suspend fun markSynced(ids: List<Long>)
-
-    /** Yuborilmagan xotiralar soni (UI/logginq uchun). */
-    suspend fun countUnsynced(): Int
 }

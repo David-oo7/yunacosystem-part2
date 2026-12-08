@@ -385,7 +385,7 @@ Android launcher va bulutli backend — hammasi bitta "Yuna" xarakteri atrofida.
   - Sozlamalar: provayder (base URL, model, API kalit — shifrlangan),
     qahramon joylashuvi, ovoz tezligi/ohangi, fon.
   - Xotira: Room (suhbat tarixi, sozlamalar, eslatmalar), migratsiyalar.
-  - Testlar: 88 JVM test + instrumented testlar (telefonda o'tkazilgan).
+  - Testlar: 135 JVM test + instrumented testlar (telefonda o'tkazilgan).
 
 
 --------------------------------------------------------------------------------
@@ -451,7 +451,7 @@ Android launcher va bulutli backend — hammasi bitta "Yuna" xarakteri atrofida.
     TELEGRAM_BOT_TOKEN, OWNER_ID, ALLOWED_USER_IDS, TG_API_ID, TG_API_HASH,
     SESSION_ENCRYPTION_KEY, GEMINI_API_KEY / GROQ_API_KEY /
     OPENROUTER_API_KEY, BACKEND_API_KEY, SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY, VOICELAB_API_KEY,
+    SUPABASE_SERVICE_ROLE_KEY,
     COMPANION_PASSCODE, MUSIC_COOKIE_BROWSER.
 
 
@@ -463,11 +463,11 @@ Android launcher va bulutli backend — hammasi bitta "Yuna" xarakteri atrofida.
     python -m unittest discover -s tests
     python -m pytest tests/ -q
     Asosiy fayllar: orchestrator, safety, memory, cloud, music, web search,
-    power wake, voice lock/reply, voicelab, userbot, local responses,
+    power wake, voice lock/reply, userbot, local responses,
     model router.
 
   Android:
-    .\gradlew.bat :app:testDebugUnitTest        (88 JVM test)
+    .\gradlew.bat :app:testDebugUnitTest        (135 JVM test)
     .\gradlew.bat :app:connectedDebugAndroidTest (qurilmada)
     .\gradlew.bat :app:lintDebug
 

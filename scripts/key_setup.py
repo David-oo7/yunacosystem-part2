@@ -31,20 +31,16 @@ MACHINE_MARK = "# aelira-machine="
 
 # Maydon tartibi: (guruh, kalit, label, maxfiy)
 FIELDS: list[tuple[str, str, str, bool]] = [
-    ("Telegram (hub)", "TELEGRAM_BOT_TOKEN",
+    ("Telegram", "TELEGRAM_BOT_TOKEN",
      "Bot tokeni (@BotFather)", True),
-    ("Telegram (hub)", "ALLOWED_USER_IDS",
+    ("Telegram", "ALLOWED_USER_IDS",
      "Ruxsat etilgan ID(lar), vergul bilan", False),
 
     ("LLM kalitlari", "OPENROUTER_API_KEY", "OpenRouter (sk-or-...)", True),
     ("LLM kalitlari", "GROQ_API_KEY", "Groq (gsk_...)", True),
     ("LLM kalitlari", "GEMINI_API_KEY", "Gemini", True),
 
-    ("Ovozli javob (TTS)", "VOICELAB_API_KEY",
-     "VoiceLab API kaliti (o'zbek ovozi; bo'sh = edge-tts)", True),
-    ("Ovozli javob (TTS)", "VOICELAB_VOICE_ID",
-     "VoiceLab ovoz ID (standart: Yuna ovozi)", False),
-    ("Ovozli javob (TTS)", "VOICELAB_SPEED",
+    ("Ovozli javob (TTS)", "TTS_SPEED",
      "Ovoz tezligi 0.5-2.0 (standart 1.0)", False),
     ("Ovozli javob (TTS)", "TTS_VOLUME",
      "Ijro balandligi 0-100 (standart 100)", False),

@@ -39,7 +39,7 @@ abstract class YunaDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
 
     companion object {
-        const val VERSION = 8
+        const val VERSION = 9
         const val NAME = "yuna_launcher.db"
 
         /**
@@ -191,10 +191,73 @@ abstract class YunaDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v8 -> v9: laptop (Tailscale hub) ulanishi olib tashlandi, shuning uchun
+         * `assistant_settings` dan `hub_enabled`, `hub_host`, `hub_port`,
+         * `hub_user_id` ustunlari chiqariladi. SQLite DROP COLUMN eski Android'da
+         * yo'q (minSdk 26), shu sabab jadval qayta quriladi - boshqa sozlamalar
+         * (jumladan suhbat tarixi boshqa jadvallarda) saqlanib qoladi.
+         */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `assistant_settings_new` (" +
+                        "`id` INTEGER NOT NULL, `ai_base_url` TEXT NOT NULL, " +
+                        "`ai_model` TEXT NOT NULL, `timeout_ms` INTEGER NOT NULL, " +
+                        "`user_name` TEXT NOT NULL, `character_scale` REAL NOT NULL, " +
+                        "`animations_enabled` INTEGER NOT NULL, " +
+                        "`voice_reply_enabled` INTEGER NOT NULL, " +
+                        "`speech_rate` REAL NOT NULL, `speech_pitch` REAL NOT NULL, " +
+                        "`edge_tts_enabled` INTEGER NOT NULL, " +
+                        "`headset_mic_enabled` INTEGER NOT NULL, " +
+                        "`hands_free_enabled` INTEGER NOT NULL, " +
+                        "`bt_headset_audio_enabled` INTEGER NOT NULL, " +
+                        "`background` TEXT NOT NULL, " +
+                        "`character_position` TEXT NOT NULL, " +
+                        "`onboarding_done` INTEGER NOT NULL, " +
+                        "`privacy_notice_seen` INTEGER NOT NULL, " +
+                        "`context_messages` INTEGER NOT NULL, " +
+                        "`ai_provider` TEXT NOT NULL, " +
+                        "`ai_failover_enabled` INTEGER NOT NULL, " +
+                        "`wake_word_enabled` INTEGER NOT NULL, " +
+                        "`wake_gray_recheck` INTEGER NOT NULL, " +
+                        "`auth_sensitive_required` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `assistant_settings_new` (" +
+                        "`id`, `ai_base_url`, `ai_model`, `timeout_ms`, `user_name`, " +
+                        "`character_scale`, `animations_enabled`, `voice_reply_enabled`, " +
+                        "`speech_rate`, `speech_pitch`, `edge_tts_enabled`, " +
+                        "`headset_mic_enabled`, `hands_free_enabled`, " +
+                        "`bt_headset_audio_enabled`, `background`, " +
+                        "`character_position`, `onboarding_done`, `privacy_notice_seen`, " +
+                        "`context_messages`, `ai_provider`, `ai_failover_enabled`, " +
+                        "`wake_word_enabled`, `wake_gray_recheck`, " +
+                        "`auth_sensitive_required`) SELECT `id`, `ai_base_url`, " +
+                        "`ai_model`, `timeout_ms`, `user_name`, `character_scale`, " +
+                        "`animations_enabled`, `voice_reply_enabled`, `speech_rate`, " +
+                        "`speech_pitch`, `edge_tts_enabled`, `headset_mic_enabled`, " +
+                        "`hands_free_enabled`, `bt_headset_audio_enabled`, `background`, " +
+                        "`character_position`, `onboarding_done`, `privacy_notice_seen`, " +
+                        "`context_messages`, `ai_provider`, `ai_failover_enabled`, " +
+                        "`wake_word_enabled`, `wake_gray_recheck`, " +
+                        "`auth_sensitive_required` FROM `assistant_settings`",
+                )
+                db.execSQL("DROP TABLE `assistant_settings`")
+                db.execSQL(
+                    "ALTER TABLE `assistant_settings_new` RENAME TO `assistant_settings`",
+                )
+            }
+        }
+
         // Migratsiya siyosati: `fallbackToDestructiveMigration()` ATAYIN
         // ishlatilmagan - tarix yo'qolmasin.
         val MIGRATIONS: Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+            arrayOf(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+            )
 
         fun create(context: Context): YunaDatabase =
             Room.databaseBuilder(context.applicationContext, YunaDatabase::class.java, NAME)

@@ -248,7 +248,6 @@ class TestVoiceStatus(unittest.TestCase):
         # butun config obyektini almashtiramiz.
         fake = SimpleNamespace(
             tts_voice="uz-UZ-MadinaNeural",
-            tts_provider="edge",
             tts_speed=1.0,
             tts_volume=100,
         )

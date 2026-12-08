@@ -45,8 +45,7 @@ class CommandRouter {
 
         /**
          * Xotirani (note) saqlash: "eslab qol: <matn>". [content] trigger
-         * iborasi siyrilgan toza matn. Keyin Tailscale ulanganda laptopga
-         * avtomatik uzatiladi (hub.LaptopDataSync).
+         * iborasi siyrilgan toza matn; mahalliy bazaga yoziladi.
          */
         data class SaveNote(val content: String) : Command
     }

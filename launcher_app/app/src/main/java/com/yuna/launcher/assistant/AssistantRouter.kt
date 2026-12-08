@@ -49,10 +49,8 @@ class AssistantRouter(
             return Decision.NoAnswer(offline.honestNoAnswer(settings))
         }
 
-        // DIQQAT: Tailscale/laptop ulanishi ENDI chat uchun ishlatilmaydi - u
-        // FAQAT "eslab qol" dingan xotiralarni (notes) laptopga uzatishga xizmat
-        // qiladi (qarang: hub.LaptopDataSync). Umumiy savollar doim telefonning
-        // o'z onlayn AI / ofline javobidan chiqadi.
+        // Umumiy savollar doim telefonning o'z onlayn AI / ofline javobidan
+        // chiqadi (laptop ulanishi yo'q).
 
         // Tanlangan tayyor provayder + (yoqilgan bo'lsa) qolganlari zaxira.
         val chain = onlineConfigs(settings, request.apiKey)

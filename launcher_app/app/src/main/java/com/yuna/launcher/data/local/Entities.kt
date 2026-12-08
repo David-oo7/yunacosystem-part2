@@ -95,10 +95,6 @@ data class AssistantSettingsEntity(
     @ColumnInfo(name = "wake_word_enabled") val wakeWordEnabled: Boolean = false,
     @ColumnInfo(name = "wake_gray_recheck") val wakeGrayRecheck: Boolean = true,
     @ColumnInfo(name = "auth_sensitive_required") val authSensitiveRequired: Boolean = true,
-    @ColumnInfo(name = "hub_enabled") val hubEnabled: Boolean = false,
-    @ColumnInfo(name = "hub_host") val hubHost: String = "",
-    @ColumnInfo(name = "hub_port") val hubPort: Int = 8790,
-    @ColumnInfo(name = "hub_user_id") val hubUserId: String = "",
 )
 
 /** Mahalliy eslatma (AlarmManager bilan ishlaydi, internet shart emas). */
@@ -111,8 +107,7 @@ data class ReminderEntity(
 )
 
 /**
- * Mahalliy xotira (note) - "eslab qol" buyrug'i bilan saqlanadi va Tailscale
- * ulanganda MEM_PUSH orqali laptopga uzatiladi. [syncedAt]=0 -> hali yuborilmagan.
+ * Mahalliy xotira (note) - "eslab qol" buyrug'i bilan saqlanadi.
  */
 @Entity(tableName = "notes")
 data class NoteEntity(
@@ -183,10 +178,6 @@ fun AssistantSettingsEntity.toDomain() = AssistantSettings(
     wakeWordEnabled = wakeWordEnabled,
     wakeGrayRecheck = wakeGrayRecheck,
     authSensitiveRequired = authSensitiveRequired,
-    hubEnabled = hubEnabled,
-    hubHost = hubHost,
-    hubPort = hubPort,
-    hubUserId = hubUserId,
 )
 
 fun AssistantSettings.toEntity() = AssistantSettingsEntity(
@@ -214,8 +205,4 @@ fun AssistantSettings.toEntity() = AssistantSettingsEntity(
     wakeWordEnabled = wakeWordEnabled,
     wakeGrayRecheck = wakeGrayRecheck,
     authSensitiveRequired = authSensitiveRequired,
-    hubEnabled = hubEnabled,
-    hubHost = hubHost,
-    hubPort = hubPort,
-    hubUserId = hubUserId,
 )

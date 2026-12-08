@@ -329,5 +329,4 @@ private fun sourceLabel(msg: ChatMessage): String = when (msg.source) {
     ReplySource.OFFLINE -> "Oflayn qoida"
     ReplySource.COMMAND -> "Buyruq bajarildi"
     ReplySource.ERROR -> "Xatolik"
-    ReplySource.HUB -> "Laptop (Tailscale)"
 }

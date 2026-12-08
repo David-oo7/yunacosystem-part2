@@ -4,6 +4,7 @@ import com.yuna.launcher.assistant.offline.OfflineAssistant
 import com.yuna.launcher.assistant.online.AiResult
 import com.yuna.launcher.assistant.online.OnlineAI
 import com.yuna.launcher.domain.model.ReplySource
+import com.yuna.launcher.domain.repository.NoteRepository
 import com.yuna.launcher.domain.repository.SettingsRepository
 import com.yuna.launcher.platform.LaunchResult
 import kotlinx.coroutines.CoroutineScope
@@ -32,12 +33,8 @@ class DefaultAssistantEngine(
     /** Tarmoq holati (labda orqali - testlarda qo'yib tekshirish uchun). */
     private val isOnlineProvider: () -> Boolean = { true },
     private val idleAfterMs: Long = 6_000,
-    /**
-     * Tailscale orqali xotira (notes) uzatish orkestri (null = mavjud emas).
-     * Chat uchun ishlatilmaydi - FAQAT "eslab qol" dingan ma'lumotlarni
-     * laptopga yuborish ([CommandRouter.Command.SaveNote]).
-     */
-    private val dataSync: com.yuna.launcher.hub.LaptopDataSync? = null,
+    /** Mahalliy xotira ("eslab qol") - hujjatlashtirilgan yagona joy. */
+    private val notes: NoteRepository? = null,
 ) : AssistantEngine {
 
     private val _state = MutableStateFlow<AssistantState>(AssistantState.Idle)
@@ -259,32 +256,17 @@ class DefaultAssistantEngine(
     }
 
     /**
-     * "Eslab qol ..." xotirasini lokalga saqlaydi va Tailscale ulanganda
-     * laptopga uzatadi (dataSync). dataSync bo'lmasa - xotira saqlanmaydi,
-     * halol xabar qaytamiz.
+     * "Eslab qol ..." xotirasini telefonning mahalliy bazasiga saqlaydi.
+     * Repozitoriy berilmasa - halol xato qaytaramiz (soxta muvaffaqiyat yo'q).
      */
     private suspend fun saveNote(content: String): AssistantReply {
-        val sync = dataSync
-            ?: return AssistantReply(
-                "Xotira saqlash faol emas - laptop (Tailscale) ulanishini " +
-                    "Sozlamalar'dan yoqing.",
-                ReplySource.ERROR,
-            )
-        return when (val outcome = sync.saveAndAttempt(content)) {
-            is com.yuna.launcher.hub.SyncOutcome.Pushed -> AssistantReply(
-                "Eslab qoldim va laptopga yubordim (${outcome.saved} ta).",
-                ReplySource.COMMAND,
-            )
-            com.yuna.launcher.hub.SyncOutcome.Queued -> {
-                val ready = runCatching { sync.isReady() }.getOrDefault(false)
-                AssistantReply(
-                    if (ready) "Eslab qoldim - laptopga yuborishda muammo chiqdi, " +
-                        "keyingi ulanganda avtomatik yuboriladi."
-                    else "Eslab qoldim (lokalda) - Tailscale ulanganda avtomatik " +
-                        "laptopga yuboriladi.",
-                    ReplySource.COMMAND,
-                )
-            }
+        val repo = notes
+            ?: return AssistantReply("Xotira saqlash faol emas.", ReplySource.ERROR)
+        val saved = runCatching { repo.add(content) }.isSuccess
+        return if (saved) {
+            AssistantReply("Eslab qoldim.", ReplySource.COMMAND)
+        } else {
+            AssistantReply("Xotirani saqlab bo'lmadi.", ReplySource.ERROR)
         }
     }
 

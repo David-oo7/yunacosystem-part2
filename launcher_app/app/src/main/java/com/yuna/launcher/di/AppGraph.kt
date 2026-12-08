@@ -4,7 +4,6 @@ import android.app.Application
 import com.yuna.launcher.assistant.AppGateway
 import com.yuna.launcher.assistant.AssistantEngine
 import com.yuna.launcher.assistant.AssistantRouter
-import com.yuna.launcher.assistant.HubGateway
 import com.yuna.launcher.assistant.CommandRouter
 import com.yuna.launcher.assistant.DefaultAssistantEngine
 import com.yuna.launcher.assistant.YunaMemory
@@ -27,9 +26,6 @@ import com.yuna.launcher.domain.repository.AppRepository
 import com.yuna.launcher.domain.repository.ChatRepository
 import com.yuna.launcher.domain.repository.SettingsRepository
 import com.yuna.launcher.domain.repository.NoteRepository
-import com.yuna.launcher.hub.HubClient
-import com.yuna.launcher.hub.LaptopDataSync
-import com.yuna.launcher.hub.SocketHubGateway
 import com.yuna.launcher.platform.AppLauncher
 import com.yuna.launcher.platform.DocumentsSource
 import com.yuna.launcher.platform.HomeRoleHelper
@@ -42,7 +38,6 @@ import com.yuna.launcher.voice.VoiceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /**
@@ -96,20 +91,6 @@ class AppGraph(val app: Application) {
     val gateway: AppGateway by lazy {
         PlatformGateway(installedAppsSource, appLauncher, database, reminderScheduler, documentsSource, app)
     }
-    /** Laptop assistant (Tailscale hub) gateway - socket mijozni IO'da boshqaradi. */
-    val hubClient: HubClient by lazy {
-        HubClient(SocketHubGateway.deviceId(app), android.os.Build.MODEL ?: "Yuna telefon")
-    }
-    val hubGateway: HubGateway by lazy { SocketHubGateway(hubClient) }
-
-    /**
-     * Tailscale orqali FAQAT xotira (notes) uzatish orkestri. Chat bu yerdan
-     * o'tmaydi; "eslab qol" dinganlar Room'ga yozilib, ulanganda MEM_PUSH
-     * bilan laptopga uzatiladi.
-     */
-    val laptopDataSync: LaptopDataSync by lazy {
-        LaptopDataSync(noteRepository, settingsRepository, hubGateway, isOnline = { networkMonitor.isOnlineNow() })
-    }
     val assistantEngine: AssistantEngine by lazy {
         DefaultAssistantEngine(
             memory = yunaMemory,
@@ -121,7 +102,7 @@ class AppGraph(val app: Application) {
             speech = voiceManager,
             scope = scope,
             isOnlineProvider = { networkMonitor.isOnlineNow() },
-            dataSync = laptopDataSync,
+            notes = noteRepository,
         )
     }
 
@@ -132,19 +113,6 @@ class AppGraph(val app: Application) {
             voiceSyncStarted = true
             scope.launch {
                 settingsRepository.settings.collect { s -> voiceManager.applySettings(s) }
-            }
-        }
-        // Xotira (notes) uzatish: bir marta navbatni tekshir + tarmoq qayta
-        // tiklanganda (Tailscale ulanganda) yuborilmaganlarni yubor.
-        if (!dataSyncStarted) {
-            dataSyncStarted = true
-            scope.launch { runCatching { laptopDataSync.flushPending() } }
-            scope.launch {
-                // StateFlow allaqachon qiymat o'zgargandagina qaytaradi -
-                // distinctUntilChanged shart emas (StateFlow'da no-effect).
-                networkMonitor.online
-                    .filter { it }
-                    .collect { runCatching { laptopDataSync.flushPending() } }
             }
         }
         if (!devSeedChecked) {
@@ -201,9 +169,6 @@ class AppGraph(val app: Application) {
     }
 
     private var voiceSyncStarted = false
-
-    /** Xotira (notes) uzatish kuzatuvi bir marta ochilsin deb. */
-    private var dataSyncStarted = false
 }
 
 /** [AppGateway] implementatsiyasi - PackageManager + Intent'lar. */

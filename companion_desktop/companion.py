@@ -716,8 +716,8 @@ def _plain_for_voice(text):
 
 
 class SpeakWorker(QThread):
-    """Matnni VoiceLab (o'zbek ovozi) yoki edge-tts (neural) bilan audio
-    faylga aylantirib, fonda ijro etadi. UI qotib qolmasligi uchun alohida
+    """Matnni edge-tts (neural, o'zbek ovozi) bilan audio faylga
+    aylantirib, fonda ijro etadi. UI qotib qolmasligi uchun alohida
     oqimda ishlaydi. Bitta vaqtda bitta SpeakWorker faol bo'ladi
     (navbat Companion.speak da)."""
     done = Signal(bool, str)  # (muvaffaq, xato_matn)
@@ -1365,22 +1365,13 @@ class SettingsDialog(QDialog):
             self.voice_sel.setCurrentIndex(_vi)
         form.addRow("Ovoz:", self.voice_sel)
 
-        _vl_key = bool(_config().voicelab_api_key)
-        vl_hint = QLabel(
-            "Ovoz manbai: VoiceLab (asosiy o'zbek ovozi)"
-            if _vl_key else
-            "Ovoz manbai: edge-tts (VOICELAB_API_KEY .env'da yo'q)")
-        vl_hint.setWordWrap(True)
-        form.addRow("", vl_hint)
-
         self.speed_spin = QDoubleSpinBox()
         self.speed_spin.setRange(0.5, 2.0)
         self.speed_spin.setSingleStep(0.05)
         self.speed_spin.setDecimals(2)
         self.speed_spin.setValue(_config().tts_speed)
         self.speed_spin.setToolTip(
-            "Ovoz tezligi (0.5-2.0). VoiceLab `speed` parametri; edge-tts'da "
-            "foizga aylantiriladi.")
+            "Ovoz tezligi (0.5-2.0). edge-tts'da foizga aylantiriladi.")
         form.addRow("Tezlik:", self.speed_spin)
 
         self.volume_spin = QSpinBox()
@@ -1388,8 +1379,7 @@ class SettingsDialog(QDialog):
         self.volume_spin.setSuffix(" %")
         self.volume_spin.setValue(_config().tts_volume)
         self.volume_spin.setToolTip(
-            "Ijro balandligi. VoiceLab API'da volume parametri yo'q — Windows "
-            "MCI orqali qo'llanadi.")
+            "Ijro balandligi (Windows MCI orqali qo'llanadi).")
         form.addRow("Balandlik:", self.volume_spin)
 
         # --- Ovoz sinash tugmasi ---
@@ -1589,8 +1579,8 @@ class SettingsDialog(QDialog):
         import threading
 
         def _run():
-            # tools/tts_ops orqali: VoiceLab -> edge-tts -> Windows SAPI zaxirasi
-            # (internet bo'lmasa ham oyna jim qolmaydi).
+            # tools/tts_ops orqali: edge-tts (neural o'zbek ovozi).
+            # Internet bo'lmasa xato xabari ko'rsatiladi.
             import tempfile
             from pathlib import Path
             try:

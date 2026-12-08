@@ -32,9 +32,6 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     /** Kalit saqlanganmi - faqat boolean holat (prompt 5-bo'lim). */
     val apiKeySet: Boolean get() = graph.settingsRepository.isApiKeySet()
 
-    /** Laptop hub tokeni sozlanganmi (matn ko'rsatilmaydi). */
-    val hubTokenSet: Boolean get() = graph.settingsRepository.isHubTokenSet()
-
     val voiceStatus: VoiceStatus get() = graph.voiceManager.status()
 
     val isHomeDefault: Boolean get() = graph.homeRoleHelper.isHomeDefault()
@@ -108,51 +105,6 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
             runCatching { graph.settingsRepository.saveApiKey(key.trim()) }
                 .onSuccess { _messages.tryEmit(if (key.isBlank()) "Kalit o'chirildi" else "Kalit shifrlab saqlandi") }
                 .onFailure { _messages.tryEmit("Kalitni saqlab bo'lmadi: ${it.message}") }
-        }
-    }
-
-    /** Hub tokenini shifrlab saqlash; bo'sh satr o'chiradi. */
-    fun saveHubToken(token: String) {
-        viewModelScope.launch {
-            runCatching { graph.settingsRepository.saveHubToken(token.trim()) }
-                .onSuccess {
-                    // Manzil o'zgargan bo'lishi mumkin - eski ochiq session bekor.
-                    graph.hubClient.closeCachedSession()
-                    _messages.tryEmit(if (token.isBlank()) "Hub tokeni o'chirildi" else "Hub tokeni shifrlab saqlandi")
-                }
-                .onFailure { _messages.tryEmit("Tokenni saqlab bo'lmadi: ${it.message}") }
-        }
-    }
-
-    /**
-     * "Laptop (Tailscale)" ulanish sinovi: sal (HELLO) yuborib, token/to'siq
-     * tekshiriladi (katta AI so'rovi qilinmaydi - tez va bepul). IO'da bajariladi.
-     */
-    fun testHubConnection() {
-        viewModelScope.launch {
-            val s = graph.settingsRepository.settings.value
-            val token = graph.settingsRepository.readHubToken()
-            if (s.hubHost.isBlank()) {
-                _messages.tryEmit("Xato: hub manzili (Tailscale IP) kiritilmagan")
-                return@launch
-            }
-            if (token.isBlank()) {
-                _messages.tryEmit("Xato: hub tokeni kiritilmagan")
-                return@launch
-            }
-            _messages.tryEmit("Laptopga ulanish tekshirilmoqda (${s.hubHost}:${s.hubPort})...")
-            val result = withContext(Dispatchers.IO) {
-                graph.hubClient.open(s.hubHost.trim(), s.hubPort, token)
-            }
-            result.fold(
-                onSuccess = { session ->
-                    runCatching { session.close() }
-                    _messages.tryEmit("Bog'landi: laptop hub HELLO'ni qabul qildi (token to'g'ri)")
-                },
-                onFailure = { err ->
-                    _messages.tryEmit("Xato: ${err.message ?: err.javaClass.simpleName}")
-                },
-            )
         }
     }
 

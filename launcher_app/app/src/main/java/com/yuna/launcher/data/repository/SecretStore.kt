@@ -67,8 +67,6 @@ class SecretStore(context: Context) {
         const val TAG = "YunaSecret"
         const val PREFS_NAME = "yuna_secrets"
         const val KEY_AI_API = "ai_api_key"
-        /** Laptop hub'iga ulanish tokeni (AGENT_TOKEN bilan bir xil bo'lishi shart). */
-        const val KEY_HUB_TOKEN = "hub_token"
         /** Qulf ekrani PIN'i (bo'sh -> qulf yoqilmagan). Shifrlab saqlanadi. */
         const val KEY_LOCK_PIN = "lock_pin"
     }

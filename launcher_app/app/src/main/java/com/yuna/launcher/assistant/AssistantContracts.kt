@@ -137,36 +137,6 @@ interface SpeechSink {
     fun stopSpeaking()
 }
 
-/**
- * Laptop (Tailscale hub) bilan FAQAT ma'lumot uzatish abstraksii - endi chat
- * uchun emas, xotiralarni (notes) MEM_PUSH orqali yuborish uchun ishlatiladi.
- * Androidga bog'liq emas - JVM testlarda Fake qo'yiladi, ishda
- * [com.yuna.launcher.hub.HubClient] orqali haqiqiy socket ishlatiladi.
- * [pushMemories] blokllovchi IO'ni ichida yashiradi (implementatsiya
- * Dispatchers.IO'da bajaradi).
- */
-interface HubGateway {
-    /**
-     * [memories] har biri {content, category, importance} bo'lgan ro'yxatni
-     * laptopdagi Aelira xotira bazasiga yuboradi. Muvaffaqiyatda nechta
-     * saqlangani ([HubResult.Synced]) aniq xatoda ([HubResult.Failed]) qaytadi.
-     */
-    suspend fun pushMemories(
-        host: String,
-        port: Int,
-        token: String,
-        userId: String,
-        memories: List<Map<String, Any?>>,
-        timeoutMs: Int,
-    ): HubResult
-}
-
-/** Hub ma'lumot uzatish natijasi: muvaffaqiyatli son yoki aniq xabar (soxta javob yo'q). */
-sealed interface HubResult {
-    data class Synced(val saved: Int) : HubResult
-    data class Failed(val message: String) : HubResult
-}
-
 /** So'rov parametrlari - AssistantRouter JVM'da testlanishi uchun Android emas, ma'lumot oladi. */
 data class RouteRequest(
     val text: String,

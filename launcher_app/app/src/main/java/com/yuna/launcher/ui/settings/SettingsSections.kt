@@ -205,11 +205,6 @@ fun AiSection(viewModel: SettingsViewModel) {
     var model by remember(settings.aiModel) { mutableStateOf(settings.aiModel) }
     var keyInput by remember { mutableStateOf("") }
     val isCustom = settings.aiProvider.lowercase() == "maxsus"
-    // Laptop (Tailscale) maydonlari - "Saqlash" bosilgunicha local holatda.
-    var hubHost by remember(settings.hubHost) { mutableStateOf(settings.hubHost) }
-    var hubPort by remember(settings.hubPort) { mutableStateOf(settings.hubPort.toString()) }
-    var hubUserId by remember(settings.hubUserId) { mutableStateOf(settings.hubUserId) }
-    var hubTokenInput by remember { mutableStateOf("") }
 
     SectionColumn {
         HudSectionHeader("AI provayder")
@@ -298,82 +293,6 @@ fun AiSection(viewModel: SettingsViewModel) {
             "Barcha provayderlar javob bermasa yoki tarmoq bo'lmasa Yuna oflayn " +
                 "qoidalarga qaytadi va javob uydirmaydi."
         )
-
-        // -------------------- LAPTOP (TAILSCALE) --------------------
-        Text("Laptopga uzatish (Tailscale)", style = MaterialTheme.typography.titleSmall)
-        Hint(
-            "Suhbat ENDI telefoningizning o'z AI provayderidan javob oladi. Bu " +
-                "ulanish FAQAT 'eslab qol' deb bergan xotiralaringizni Tailscale " +
-                "ulanganida avtomatik laptopdagi Aelira bazasiga uzatadi."
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("Xotiralarni laptopga uzatish", modifier = Modifier.weight(1f))
-            Switch(
-                checked = settings.hubEnabled,
-                onCheckedChange = { v -> viewModel.update { it.copy(hubEnabled = v) } },
-            )
-        }
-        OutlinedTextField(
-            value = hubHost,
-            onValueChange = { hubHost = it },
-            label = { Text("Laptop manzili (Tailscale IP, masalan 100.101.102.103)") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = hubPort,
-                onValueChange = { hubPort = it.filter { c -> c.isDigit() }.take(5) },
-                label = { Text("Port") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedTextField(
-                value = hubUserId,
-                onValueChange = { hubUserId = it },
-                label = { Text("User ID (Telegram ID)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1.5f),
-            )
-        }
-        OutlinedTextField(
-            value = hubTokenInput,
-            onValueChange = { hubTokenInput = it },
-            label = {
-                Text(
-                    if (viewModel.hubTokenSet) "Token saqlangan - o'zgartirish uchun yozing"
-                    else "Hub tokeni (AGENT_TOKEN bilan bir xil)",
-                )
-            },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                viewModel.update {
-                    it.copy(
-                        hubHost = hubHost.trim(),
-                        hubPort = hubPort.toIntOrNull() ?: 8790,
-                        hubUserId = hubUserId.trim(),
-                    )
-                }
-            }) { Text("Saqlash") }
-            OutlinedButton(onClick = {
-                viewModel.saveHubToken(hubTokenInput); hubTokenInput = ""
-            }) { Text("Tokenni saqla") }
-        }
-        OutlinedButton(
-            onClick = { viewModel.testHubConnection() },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Laptop bilan bog'lanishni sinash") }
-        if (settings.hubEnabled && (settings.hubHost.isBlank() || settings.hubUserId.isBlank())) {
-            Hint("Diqqat: manzil va User ID to'ldirilsa - xotiralar ulanganda laptopga yuboriladi.")
-        }
     }
 }
 
@@ -405,7 +324,7 @@ fun VoiceSection(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Onlayn o'zbek ovozi (VoiceLab - Windows bilan bir xil)",
+                text = "Onlayn o'zbek ovozi (Edge TTS - MadinaNeural)",
                 modifier = Modifier.weight(1f),
             )
             Switch(
@@ -482,8 +401,7 @@ fun VoiceSection(
         )
         Hint(
             "Android'da o'zbek tilida TTS yo'q. Onlayn o'zbek ovozi yoqilgan bo'lsa va " +
-                "internet bo'lsa javob VoiceLab ovozi (Windows ilovasidagi bilan bir xil) " +
-                "bilan o'qiladi; VoiceLab ishlamasa Edge TTS (uz-UZ-MadinaNeural), " +
+                "internet bo'lsa javob Edge TTS (uz-UZ-MadinaNeural) bilan o'qiladi; " +
                 "internet bo'lmasa tizim TTS'iga qaytadi."
         )
 
