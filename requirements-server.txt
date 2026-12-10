@@ -1,0 +1,13 @@
+# Render (Linux) web service uchun backend to'plami — `server/app.py`.
+# Windows-only paketlar (pycaw, pyaudiowpatch, mss, opencv, pyautogui) bu yerda YO'Q:
+# server cloud rejimida ishlaydi (YUNA_CLOUD_MODE=1) va ular kerak emas.
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+python-dotenv==1.0.1
+PyYAML==6.0.2
+openai==1.51.0
+# openai 1.51.x httpx 0.27.x bilan mos ishlaydi.
+httpx==0.27.2
+# Cloud rejimda Telegram webhook (ixtiyoriy) va bot yordamchilari uchun.
+python-telegram-bot==21.4
+cryptography>=42
