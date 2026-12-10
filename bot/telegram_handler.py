@@ -26,7 +26,7 @@ from telegram.ext import (
 )
 
 from core.config import config
-from core import orchestrator, safety
+from core import orchestrator, safety, lock_request
 from core.tools_registry import execute_tool
 from tools import screenshot_ops, camera_ops, voice_ops, music_ops
 from memory import db as memory_db
@@ -207,7 +207,7 @@ async def _reply_with_result(update: Update, user_id: int, result: orchestrator.
         if result.files:
             await _send_files(update, result.files)
         return
-    await _send_text(message, f"{prefix}{result.text or '(bo\'sh javob)'}", reply_markup=MAIN_KEYBOARD)
+    await _send_text(message, result.text or "(bo'sh javob)", reply_markup=MAIN_KEYBOARD)
     if result.files:
         await _send_files(update, result.files)
 
@@ -438,6 +438,13 @@ def _power_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton("🔒 Bloklash (lock)", callback_data="pw_lock"),
             ],
             [
+                InlineKeyboardButton("🔓 Qulfni och", callback_data="pw_unlock"),
+            ],
+            [
+                InlineKeyboardButton("🖥 Win qulfi", callback_data="pw_win_lock"),
+                InlineKeyboardButton("🔑 Qulf paroli", callback_data="pw_passcode"),
+            ],
+            [
                 InlineKeyboardButton("🌙 Hibernate", callback_data="pw_hibernate"),
                 InlineKeyboardButton("↩️ O'chirishni bekor qil", callback_data="pw_cancel_shutdown"),
             ],
@@ -474,6 +481,12 @@ def _power_keyboard() -> InlineKeyboardMarkup:
 POWER_HELP_TEXT = (
     "⏻ Quvvat va UYG'ONISH menyusi\n\n"
     "Tugmalar:\n"
+    "• 🔒 Bloklash (lock) - LOYIHA qulfini yoqadi (Windows qulfi emas)\n"
+    "• 🖥 Win qulfi - Windows qulfi (Win+L), tizim paroli bilan ochiladi.\n"
+    "  Avval tasdiq so'raydi. Ochish botdan emas, Windows paroli bilan\n"
+    "• 🔑 Qulf paroli - loyiha qulfining parolini o'zgartiradi (/passcode)\n"
+    "• 🔓 Qulfni och - loyiha parolini so'raydi, to'g'ri bo'lsa ochadi.\n"
+    "  «qulfni och» deb yozsangiz ham bo'ladi\n"
     "• 🕒 Uyg'onish rejasi - qachon uyg'onilishi\n"
     "• 🔍 Uyg'onish imkoni - bu apparatda nima ishlaydi\n"
     "• ⚡ Uyg'onishni sinov - 5 daqiqadan keyin uyg'onadigan reja\n"
@@ -491,6 +504,123 @@ POWER_HELP_TEXT = (
     "olmaydi - uyg'onish faqat UYQU (sleep) yoki HIBERNATE'dan ishlaydi.\n"
     "Xavfli amallar «✅ Ha» tasdig'i so'raydi."
 )
+
+
+# Loyiha qulfi: botdan qulflash va parol bilan ochish.
+UNLOCK_WORDS = {
+    "qulfni och", "qulfni ochish", "qulf och", "qulfni ochib yubor",
+    "ekran qulfini och", "unlock",
+}
+# «Kompyuterni qulfla» - LOYIHA qulfi (LLM'siz ham ishlaydi).
+LOCK_WORDS = {
+    "kompyuterni qulfla", "kompyuterni qulflash", "kompyuterni qulfga sol",
+    "laptopni qulfla", "loyihani qulfla", "loyiha qulfini yoq",
+    "qulfni yoq", "qulfla", "lock",
+}
+_PENDING_UNLOCK_KEY = "pending_unlock_password"
+UNLOCK_PROMPT = (
+    "🔐 Qulfni ochish uchun loyiha parolini yozing (COMPANION_PASSCODE).\n"
+    "Bekor qilish: «bekor»."
+)
+
+
+def _request_unlock() -> str:
+    """Parol tekshirilgandan keyin ochish so'rovini yozadi."""
+    try:
+        lock_request.request_unlock()
+    except OSError as exc:
+        return f"⚠️ Ochish so'rovini yozib bo'lmadi: {exc}"
+    return "🔓 Qulf ochilmoqda. Ekran 1-2 soniyada bo'shaydi."
+
+
+def _unlock_prompt(context) -> str:
+    """Parol so'raydi. Parol o'rnatilmagan bo'lsa - darhol ochadi."""
+    if not lock_request.passcode():
+        return _request_unlock()
+    context.user_data[_PENDING_UNLOCK_KEY] = True
+    return UNLOCK_PROMPT
+
+
+async def unlock_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _allowed(update.effective_user.id):
+        return
+    await update.message.reply_text(
+        _unlock_prompt(context), reply_markup=_power_keyboard()
+    )
+
+
+_PENDING_PASSCODE_KEY = "pending_passcode_change"
+PASSCODE_PROMPT = (
+    "🔑 Yangi qulf parolini yozing (3-64 belgi).\n"
+    "Parol yuborilgach xabar chatdan o'chiriladi.\n"
+    "Bekor qilish: «bekor»."
+)
+
+
+def _ask_passcode(context) -> str:
+    """Yangi qulf parolini so'raydi."""
+    context.user_data[_PENDING_PASSCODE_KEY] = True
+    return PASSCODE_PROMPT
+
+
+def _take_pending(context, key: str) -> bool:
+    """Kutilayotgan matn turi bo'lsa True; holat darhol tozalanadi."""
+    if not context.user_data.get(key):
+        return False
+    context.user_data.pop(key, None)
+    return True
+
+
+async def _drop_secret_message(update) -> None:
+    """Tarkibida parol bo'lgan xabarni chatdan o'chiradi (imkon bo'lsa)."""
+    try:
+        await update.message.delete()
+    except Exception:
+        pass
+
+
+def _is_cancel(text: str) -> bool:
+    return text.strip().lower() in _SLEEP_CANCEL_WORDS
+
+
+async def _handle_passcode_change(update, context, text: str) -> bool:
+    """Yangi parol kutilmoqda: `.env` ga yoziladi, xabar o'chiriladi."""
+    if not _take_pending(context, _PENDING_PASSCODE_KEY):
+        return False
+    await _drop_secret_message(update)
+    reply = (
+        "Bekor qilindi - parol o'zgarmadi."
+        if _is_cancel(text)
+        else lock_request.set_passcode(text)
+    )
+    await update.message.reply_text(reply, reply_markup=MAIN_KEYBOARD)
+    return True
+
+
+async def passcode_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _allowed(update.effective_user.id):
+        return
+    await update.message.reply_text(
+        _ask_passcode(context), reply_markup=_power_keyboard()
+    )
+
+
+async def _handle_unlock_password(update, context, text: str) -> bool:
+    """Qulf paroli kutilmoqda: to'g'ri bo'lsa qulf ochiladi.
+
+    True - xabar shu yerda ishlatildi (LLM'ga yuborilmaydi).
+    """
+    if not _take_pending(context, _PENDING_UNLOCK_KEY):
+        return False
+    await _drop_secret_message(update)
+    if _is_cancel(text):
+        reply = "Bekor qilindi - qulf ochilmadi."
+    elif lock_request.check_passcode(text):
+        reply = _request_unlock()
+    else:
+        reply = "❌ Parol noto'g'ri. Qulf ochilmadi."
+    await update.message.reply_text(reply, reply_markup=MAIN_KEYBOARD)
+    return True
 
 
 async def power_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -849,12 +979,15 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         CAM_VIDEO_BUTTON, APPS_BUTTON, POWER_BUTTON, STATS_BUTTON, STATUS_BUTTON,
         HELP_BUTTON, MUSIC_BUTTON, USERBOT_BUTTON,
     }
-    if context.user_data.get(_PENDING_SLEEP_KEY) and text.strip() in _menu_labels:
-        context.user_data.pop(_PENDING_SLEEP_KEY, None)
-    if context.user_data.get(_PENDING_MUSIC_KEY) and text.strip() in _menu_labels:
-        context.user_data.pop(_PENDING_MUSIC_KEY, None)
     if text.strip() in _menu_labels:
-        context.user_data.pop(userbot_menu.STATE_KEY, None)
+        for key in (
+            _PENDING_SLEEP_KEY,
+            _PENDING_MUSIC_KEY,
+            _PENDING_UNLOCK_KEY,
+            _PENDING_PASSCODE_KEY,
+            userbot_menu.STATE_KEY,
+        ):
+            context.user_data.pop(key, None)
 
     # Userbot oqimi: telefon / kod / 2FA parol / chat ID kutilmoqda.
     # Kod va parol LLM'ga yuborilmaydi va o'qilgach o'chiriladi.
@@ -896,6 +1029,14 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await music_command(update, context)
         return
 
+    # Yangi qulf paroli kutilmoqda: xabar o'chiriladi, LLM'ga ketmaydi.
+    if await _handle_passcode_change(update, context, text):
+        return
+
+    # Qulf paroli kutilmoqda: parol LLM'ga yuborilmaydi.
+    if await _handle_unlock_password(update, context, text):
+        return
+
     # Musiqa oqimi: qo'shiq nomi / raqam / fayl yo'li kutilmoqda. LLM'ga
     # yuborilmaydi - «2» yoki «Sevara» kabi qisqa javobni model boshqa
     # ma'noda tushunishi mumkin.
@@ -935,6 +1076,20 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if await image_explainer.handle_followup(update, context, text):
         return
 
+    # «Kompyuterni qulfla» -> loyiha qulfi (Windows qulfi emas).
+    if text.strip().lower().rstrip("!.") in LOCK_WORDS:
+        await update.message.reply_text(
+            lock_request.lock_project(), reply_markup=MAIN_KEYBOARD
+        )
+        return
+
+    # Loyiha qulfini masofadan ochish: avval parol, keyin ochish.
+    if text.strip().lower().rstrip("!.") in UNLOCK_WORDS:
+        await update.message.reply_text(
+            _unlock_prompt(context), reply_markup=MAIN_KEYBOARD
+        )
+        return
+
     # Asosiy yo'l: LLM + tool'lar (event loop'ni bloklamaydi)
     await _run_orchestrator(update, context, text)
 
@@ -942,7 +1097,6 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # Quvvat menyusi tugmalari -> tool nomlari
 _POWER_ACTIONS = {
     "pw_sleep": ("sleep", "⏾ uyqu rejimi (sleep)"),
-    "pw_lock": ("lock", "🔒 ekran bloklash (lock)"),
     "pw_hibernate": ("hibernate", "🌙 hibernate"),
     "pw_logoff": ("logoff", "🚪 sessiyadan chiqish (logoff)"),
 }
@@ -1019,6 +1173,37 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except ValueError:
             duration = 5
         await _send_camera_video(query, duration)
+        return
+
+    # Loyiha qulfi: qulflash va parol bilan ochish (tasdiq so'ramaydi).
+    if data == "pw_win_lock":
+        # Windows qulfi tavsirli - avval tasdiq so'raymiz.
+        confirmation_id = safety.create_pending_confirmation(
+            user_id, "power_ops", {"action": "win_lock"}
+        )
+        await query.message.reply_text(
+            "⚠️ Windows qulfi (Win+L) yoqilsinmi?\n"
+            "U faqat Windows paroli bilan ochiladi - botdan ochilmaydi.",
+            reply_markup=_confirm_keyboard(confirmation_id),
+        )
+        return
+
+    if data == "pw_passcode":
+        await query.message.reply_text(
+            _ask_passcode(context), reply_markup=_power_keyboard()
+        )
+        return
+
+    if data == "pw_lock":
+        await query.message.reply_text(
+            lock_request.lock_project(), reply_markup=_power_keyboard()
+        )
+        return
+
+    if data == "pw_unlock":
+        await query.message.reply_text(
+            _unlock_prompt(context), reply_markup=_power_keyboard()
+        )
         return
 
     # Quvvat menyusi: xavfli amallar to'g'ridan-to'g'ri tasdiq so'raydi (LLM'siz,
@@ -1200,6 +1385,8 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("screenshot", screenshot_command))
     app.add_handler(CommandHandler("video", cam_video_command))
     app.add_handler(CommandHandler("power", power_command))
+    app.add_handler(CommandHandler("unlock", unlock_command))
+    app.add_handler(CommandHandler("passcode", passcode_command))
     app.add_handler(CommandHandler("music", music_command))
     app.add_handler(CommandHandler("stats", stats_command))
     app.add_handler(CommandHandler("help", help_command))

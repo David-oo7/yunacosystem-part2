@@ -39,6 +39,9 @@ venv/
 companion_desktop/intruders.log
 companion_desktop/reminders.json
 companion_desktop/.lockscreen_active
+companion_desktop/.unlock_request
+companion_desktop/.lock_request
+companion_desktop/.companion_alive
 # Qulf ekrani fon videosi - ixtiyoriy (topilmasa gradient fon qoladi), ~440 MB
 companion_desktop/lock_bg.mp4
 companion_desktop/lock_bg/

@@ -303,6 +303,13 @@ def power_ops(
     if act == "hibernate":
         return system_ops.hibernate_system()
     if act == "lock":
+        # «Kompyuterni qulfla» - LOYIHA qulfi (kompanion qulf ekrani).
+        # Windows qulfi (Win+L) faqat botdagi «Win qulfi» tugmasida.
+        from core import lock_request
+
+        return lock_request.lock_project()
+    if act == "win_lock":
+        # Windows qulfi (Win+L) - tizim paroli bilan ochiladi.
         return system_ops.lock_workstation()
     if act == "logoff":
         return system_ops.logoff_system()
@@ -314,5 +321,5 @@ def power_ops(
     return (
         "Xato: noma'lum action. Boralari: status, wake_plan, wake_capabilities, "
         "wake_schedule, wake_cancel, enable_wake_timers, sleep, hibernate, lock, "
-        "logoff, shutdown, restart, cancel_shutdown"
+        "win_lock, logoff, shutdown, restart, cancel_shutdown"
     )

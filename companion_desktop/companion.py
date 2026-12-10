@@ -41,6 +41,8 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 ENV_PATH = os.path.join(PROJECT_ROOT, ".env")
 
+from core import lock_request  # noqa: E402 - PROJECT_ROOT sys.path'ga qo'shilgach
+
 # ---------------------------------------------------------------- sozlamalar
 BASE_W, BASE_H = 260, 300          # oyna o'lchami (scale = 1 bo'lganda)
 ART_X, ART_Y = 30, 94              # kampanion rasmi boshlanadigan joy
@@ -3411,6 +3413,12 @@ class LockScreen(QWidget):
         self._show_status("Parolni kiriting.")
         self.pass_row.show()
 
+        # Masofadan ochish: Telegram bot `core.lock_request` orqali fayl
+        # yozadi, qulf uni har soniyada tekshiradi.
+        self._remote_timer = QTimer(self)
+        self._remote_timer.timeout.connect(self._check_remote_unlock)
+        self._remote_timer.start(1000)
+
         # Doimiy quloq: mikrofon bor va ovoz namunasi ro'yxatdan o'tgan bo'lsa,
         # qulf ega ovozini tinglab ochilishi mumkin.
         self._start_voice()
@@ -3762,11 +3770,19 @@ class LockScreen(QWidget):
         except Exception:
             pass
 
+    def _check_remote_unlock(self):
+        """Tiriklik belgisi + bot yozgan masofadan ochish so'rovi."""
+        lock_request.heartbeat()
+        if lock_request.consume_unlock_request():
+            self._remote_timer.stop()
+            self._unlock("🔓 Telegram orqali ochildi.")
+
     # ---- Qulfni ochish ----
     def _unlock(self, msg):
         self.unlocked = True
         self._result = True
         self._clock_timer.stop()
+        self._remote_timer.stop()
         self._stop_voice()
         self._show_status(msg)
         QTimer.singleShot(600, self._finish)
@@ -3818,6 +3834,19 @@ class IdleWatcher(QObject):
         self._check_timer.timeout.connect(self._check_idle)
         self._check_timer.start()
 
+        # Bot yozgan qulflash so'rovini tez (2 soniyada) tekshiramiz.
+        self._remote_lock_timer = QTimer(self)
+        self._remote_lock_timer.setInterval(2000)
+        self._remote_lock_timer.timeout.connect(self._check_remote_lock)
+        self._remote_lock_timer.start()
+
+        # Bot "kompanion ishlayaptimi?" deb bilishi uchun tiriklik belgisi.
+        self._beat()
+        self._heartbeat_timer = QTimer(self)
+        self._heartbeat_timer.setInterval(5000)
+        self._heartbeat_timer.timeout.connect(self._beat)
+        self._heartbeat_timer.start()
+
     def _idle_seconds(self) -> float:
         lii = self._LASTINPUTINFO()
         lii.cbSize = self._ctypes.sizeof(lii)
@@ -3831,11 +3860,23 @@ class IdleWatcher(QObject):
         if self._idle_seconds() >= self.IDLE_MINUTES * 60:
             self._trigger_lock()
 
+    def _beat(self):
+        """Tiriklik belgisini yozadi (bot shu orqali kompanionni topadi)."""
+        lock_request.heartbeat()
+
+    def _check_remote_lock(self):
+        """Bot yozgan qulflash so'rovini tekshiradi (Telegram tugmasi)."""
+        if not self._locked and lock_request.consume_lock_request():
+            self._trigger_lock()
+
     def _trigger_lock(self):
         if self._locked:
             return
         self._locked = True
         self._check_timer.stop()
+        # Qulfdan oldin yozilgan eski ochish so'rovlarini tashlaymiz:
+        # yangi qulf o'z-o'zidan ochilib ketmasin.
+        lock_request.consume_unlock_request()
         # Companion ni yashiramiz
         if self._w and self._w.isVisible():
             self._w.hide()
