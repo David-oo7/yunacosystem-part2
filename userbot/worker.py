@@ -18,6 +18,7 @@ Muhim: bir vaqtda laptopdagi bot ham polling qilmasligi kerak (Telegram
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -45,6 +46,36 @@ from userbot import store as userbot_store
 setup_logging()
 logger = logging.getLogger(__name__)
 
+# --- Lokal bot lease'i -----------------------------------------------------
+# Lokal bot ishlab turganda Render'dagi bot polling qilmasligi kerak (bitta
+# token - bitta poller; aks holda Telegram "Conflict" beradi). Lokal bot
+# /control/pause ga heartbeat yuboradi, lease tugagach polling o'zi qaytadi.
+_LEASE_LOCK = threading.Lock()
+_LEASE_UNTIL = 0.0
+LEASE_DEFAULT_SECONDS = 120
+
+
+def _set_lease(ttl_seconds: int) -> float:
+    """Lease'ni `ttl_seconds` ga uzaytiradi va tugash vaqtini qaytaradi."""
+    global _LEASE_UNTIL
+    ttl = max(0, min(int(ttl_seconds), 3600))
+    with _LEASE_LOCK:
+        _LEASE_UNTIL = time.time() + ttl
+        return _LEASE_UNTIL
+
+
+def _clear_lease() -> None:
+    """Lease'ni darhol bekor qiladi."""
+    global _LEASE_UNTIL
+    with _LEASE_LOCK:
+        _LEASE_UNTIL = 0.0
+
+
+def _lease_active() -> bool:
+    with _LEASE_LOCK:
+        return time.time() < _LEASE_UNTIL
+
+
 STATE = {
     "started_at": time.time(),
     "userbot": "starting",  # starting | connected | not_linked | api_missing | owner_missing
@@ -57,6 +88,7 @@ def _status_payload() -> dict:
         "worker": True,
         "userbot": STATE["userbot"],
         "running": manager.running(),
+        "bot_paused": _lease_active(),
         "uptime_seconds": int(time.time() - float(STATE["started_at"])),
     }
 
@@ -87,6 +119,47 @@ class _HealthHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.end_headers()
+
+    def _send_json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _authorized(self) -> bool:
+        """Boshqaruv so'rovlari BACKEND_API_KEY bilan himoyalangan."""
+        expected = config.backend_api_key
+        supplied = self.headers.get("X-API-Key", "")
+        return bool(expected) and bool(supplied) and hmac.compare_digest(supplied, expected)
+
+    def do_POST(self):  # noqa: N802
+        """Lokal bot uchun pause/resume: `/control/pause`, `/control/resume`."""
+        path = self.path.split("?", 1)[0]
+        if path not in ("/control/pause", "/control/resume"):
+            self.send_error(404)
+            return
+        if not self._authorized():
+            self.send_error(401)
+            return
+        if path == "/control/pause":
+            ttl = LEASE_DEFAULT_SECONDS
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                data = json.loads(raw or b"{}") or {}
+                ttl = int(data.get("ttl_seconds", LEASE_DEFAULT_SECONDS))
+            except (ValueError, TypeError, json.JSONDecodeError):
+                self.send_error(400)
+                return
+            until = _set_lease(ttl)
+            logger.info("Lokal bot lease olindi: %s soniya", ttl)
+            self._send_json(200, {"ok": True, "paused_until": until})
+        else:
+            _clear_lease()
+            logger.info("Lokal bot lease bekor qilindi")
+            self._send_json(200, {"ok": True, "paused": False})
 
     def log_message(self, fmt, *args):  # noqa: A003
         logger.debug("health: " + fmt, *args)
@@ -208,6 +281,50 @@ def build_application() -> Application:
     return app
 
 
+async def _serve() -> None:
+    """Bot polling'ini lease holatiga qarab boshqaradi.
+
+    Lease faol bo'lsa (lokal bot ishlayapti) polling to'xtatiladi va kutadi.
+    Lease tugagach yoki `/control/resume` kelgach polling qayta boshlanadi.
+    """
+    application = build_application()
+    await application.initialize()
+    await application.start()
+    updater = application.updater
+    polling = False
+    try:
+        while True:
+            if _lease_active():
+                if polling:
+                    await updater.stop()
+                    polling = False
+                    logger.info("Lokal bot faol - Render bot polling to'xtatildi")
+            elif not polling:
+                try:
+                    await updater.start_polling(drop_pending_updates=True)
+                    polling = True
+                    logger.info("Render bot polling boshlandi")
+                except Exception:  # noqa: BLE001 - 15s dan keyin qayta urinamiz
+                    logger.exception("Polling'ni boshlab bo'lmadi - 15s dan keyin qayta")
+                    await asyncio.sleep(15)
+                    continue
+            await asyncio.sleep(5)
+    finally:
+        if polling:
+            try:
+                await updater.stop()
+            except Exception:  # noqa: BLE001
+                logger.exception("Updater'ni to'xtatishda xato")
+        try:
+            await application.stop()
+        except Exception:  # noqa: BLE001
+            logger.exception("Application'ni to'xtatishda xato")
+        try:
+            await application.shutdown()
+        except Exception:  # noqa: BLE001
+            logger.exception("Application shutdown xatosi")
+
+
 def main() -> int:
     if not config.telegram_token:
         logger.critical("TELEGRAM_BOT_TOKEN bo'sh — menyuni boshqarib bo'lmaydi")
@@ -227,7 +344,9 @@ def main() -> int:
     else:
         logger.info("RENDER_EXTERNAL_URL yo'q — keep-alive o'chirilgan (lokal rejim)")
     try:
-        build_application().run_polling(drop_pending_updates=True)
+        asyncio.run(_serve())
+    except KeyboardInterrupt:
+        pass
     finally:
         manager.stop()
         server.shutdown()

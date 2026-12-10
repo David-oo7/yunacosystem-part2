@@ -117,12 +117,19 @@ def _run_hub():
         return
 
     from bot.telegram_handler import build_app
+    from core import render_lease
 
     model_label = _active_model_label()
     logger.info("Hub ishga tushdi. Model: %s", model_label)
     print(f"Hub ishga tushdi. Model: {model_label} | Qurilma: {config.device_name} ({config.device_id})")
-    app = build_app()
-    app.run_polling()
+
+    # Bitta token - bitta poller: Render'dagi bot lokal bot ishlaguncha kutadi.
+    render_lease.start()
+    try:
+        app = build_app()
+        app.run_polling()
+    finally:
+        render_lease.stop()
 
 
 def main():
