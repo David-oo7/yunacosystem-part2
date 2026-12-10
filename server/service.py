@@ -323,6 +323,7 @@ def _cloud_openai_completion(
             else m
             for i, m in enumerate(messages)
         ]
+    response = None
     try:
         try:
             response = provider.chat(messages, tools=None, max_tokens=plan.max_tokens)
@@ -345,7 +346,7 @@ def _cloud_openai_completion(
     return {
         "text": answer or "(bo'sh javob)",
         "tool_calls": [],
-        "model": getattr(response, "model", "") or model,
+        "model": (getattr(response, "model", "") if response is not None else "") or model,
         "source": "llm",
     }
 
