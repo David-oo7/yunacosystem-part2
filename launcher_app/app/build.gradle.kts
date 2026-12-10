@@ -80,6 +80,11 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    sourceSets {
+        // MigrationTestHelper sxema JSONlarini androidTest asset'laridan o'qiydi.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+
     lint {
         // Windows + OneDrive muhitida `lintVitalAnalyzeRelease` o'zining
         // migrated-jars faylini qulflab, bazan FileSystemException beradi
