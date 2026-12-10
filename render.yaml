@@ -1,7 +1,43 @@
-# Render Blueprint — userbot worker (doimiy jarayon).
+# Render Blueprint — ikki xizmat:
+#   1. yuna-userbot  — Telegram userbot (doimiy jarayon, polling).
+#   2. yuna-backend  — FastAPI backend (cloud rejim, LLM javoblari).
 # Render Dashboard -> New -> Blueprint -> shu repo'ni tanlang.
 # `sync: false` bo'lgan qiymatlarni dashboard'da o'zingiz kiritasiz.
 services:
+  # --- Backend: Android/Windows mijozlar va userbot shu yerga murojaat qiladi ---
+  - type: web
+    name: yuna-backend
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: master
+    buildCommand: pip install -r requirements-server.txt
+    startCommand: uvicorn server.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      # Serverless muhit: Windows tool'lari yo'q, faqat suhbat ishlaydi.
+      - key: YUNA_CLOUD_MODE
+        value: "1"
+      # --- AI javob yo'li (backend o'zi LLM chaqiradi) ---
+      - key: YUNA_ACTIVE_PROVIDER
+        value: openrouter
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # Mijozlar shu kalit bilan kiradi (Windows/Android).
+      - key: BACKEND_API_KEY
+        sync: false
+      # Ruxsat etilgan foydalanuvchi (dashboard bilan bir xil).
+      - key: ALLOWED_USER_IDS
+        sync: false
+      - key: BACKEND_DEFAULT_USER_ID
+        sync: false
+
+  # --- Userbot: Telegram polling + lease orqali lokal bot bilan navbat ---
   - type: web
     name: yuna-userbot
     runtime: python
@@ -32,11 +68,11 @@ services:
       # Bo'sh qoldirmang: har restartda yangi kalit yaratilsa sessiya ochilmaydi.
       - key: SESSION_ENCRYPTION_KEY
         sync: false
-      # --- AI javob yo'li ---
+      # --- AI javob yo'li: backend web service ---
       - key: YUNA_ACTIVE_PROVIDER
         value: yuna_backend
       - key: YUNA_BACKEND_URL
-        value: https://yuna-backend.vercel.app
+        value: https://yuna-backend-suc3.onrender.com
       - key: BACKEND_API_KEY
         sync: false
       # --- Sessiyani Supabase'da saqlash ---

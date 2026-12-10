@@ -208,9 +208,20 @@ def _notify_owner(owner: int, text: str) -> None:
     async def _send():
         from telegram import Bot
 
-        async with Bot(config.telegram_token) as bot:
-            await bot.send_message(chat_id=owner, text=text)
+        try:
+            async with Bot(config.telegram_token) as bot:
+                await bot.send_message(chat_id=owner, text=text)
+        except Exception:
+            logger.warning("Userbot ogohlantirishini yuborib bo'lmadi")
 
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    # Ichki oqimda `asyncio.run` ishlamaydi (coroutine bajarilmay qoladi).
+    if loop is not None:
+        loop.create_task(_send())
+        return
     try:
         asyncio.run(_send())
     except Exception:
@@ -347,6 +358,15 @@ def main() -> int:
         start_keepalive_loop(external.rstrip("/") + "/health")
     else:
         logger.info("RENDER_EXTERNAL_URL yo'q — keep-alive o'chirilgan (lokal rejim)")
+
+    # Backend ham uxlab qolmasin: userbotning AI javoblari shu yerga boradi.
+    # Uyqudan keyingi birinchi so'rov 55s kutishda uzilib, odamlar bir xil
+    # "javob bera olmayapman" matnini olardi.
+    backend = os.getenv("YUNA_BACKEND_URL", "").strip().rstrip("/")
+    if backend:
+        start_keepalive_loop(backend + "/health")
+    else:
+        logger.info("YUNA_BACKEND_URL yo'q — backend keep-alive o'chirilgan")
     try:
         asyncio.run(_serve())
     except KeyboardInterrupt:
