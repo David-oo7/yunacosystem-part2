@@ -21,6 +21,7 @@ import atexit
 import logging
 import os
 import threading
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,9 @@ DEFAULT_URL = "https://yuna-userbot.onrender.com"
 DEFAULT_TTL = 120
 HEARTBEAT_SECONDS = 30
 REQUEST_TIMEOUT = 10.0
+# Lease qabul qilingandan keyin Render polling'ni to'xtatishini kutamiz.
+# Render har 5 soniyada tekshiradi; 6 soniya "Conflict"siz start uchun yetadi.
+SETTLE_SECONDS = 6
 
 _started = False
 _stop_event: threading.Event | None = None
@@ -103,7 +107,8 @@ def start() -> None:
         atexit.register(stop)
         _atexit_registered = True
     # Birinchi lease darhol: lokal poller ishga tushishidan oldin Render to'xtasin.
-    pause()
+    if pause():
+        time.sleep(SETTLE_SECONDS)
     threading.Thread(target=_heartbeat, name="render-bot-lease", daemon=True).start()
     logger.info("Render bot kutish rejimiga o'tkazildi (%s).", url)
 

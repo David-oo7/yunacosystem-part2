@@ -52,6 +52,8 @@ def worker(monkeypatch):
     server = _FakeWorker()
     monkeypatch.setenv("RENDER_BOT_URL", server.url)
     monkeypatch.setenv("BACKEND_API_KEY", "test-key")
+    # Testda 6 soniyalik kutish kerak emas.
+    monkeypatch.setattr(render_lease, "SETTLE_SECONDS", 0)
     yield server
     render_lease.stop()
     server.close()
