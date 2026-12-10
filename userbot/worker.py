@@ -289,6 +289,10 @@ async def _serve() -> None:
     """
     application = build_application()
     await application.initialize()
+    # `initialize()` post_init'ni chaqirmaydi (faqat run_polling/run_webhook
+    # chaqiradi). Usiz userbot (Telethon) ishga tushmay qoladi.
+    if application.post_init is not None:
+        await application.post_init(application)
     await application.start()
     updater = application.updater
     polling = False
