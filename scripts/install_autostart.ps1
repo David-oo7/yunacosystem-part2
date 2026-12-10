@@ -2,15 +2,20 @@
 #
 # Ikkita vazifa yaratiladi:
 #   1) AI_Bot_Agent_Startup  — SYSTEM akkauntida, kompyuter yoqilganda (AtStartup)
-#      BOT (main.py) ni ishga tushiradi. Qulf ekranida ham ishlaydi.
-#   2) AI_Bot_Agent_Autostart — Foydalanuvchi kirganida (AtLogOn) bot + KAMPANION
-#      birga ko'tariladi (autostart_loop.ps1). GUI uchun logon kerak.
+#      botni (main.py) BIR MARTA ishga tushiradi (autostart_loop.ps1).
+#      Qayta ko'tarish sikli yo'q. Qulf ekranida ham ishlaydi.
+#   2) AI_Bot_Agent_Autostart — Foydalanuvchi kirganida (AtLogOn) faqat
+#      KAMPANION (GUI) ko'tariladi. Bot 1-vazifada yuritiladi - ikki sikl
+#      ochilsa ikkalasi bot qulfi uchun kurashadi.
 
 # Reja vazifalari QAYSI python'ni ishlatsin? O'rnatuvchi (installer) buni
 # AELIRA_PYTHON orqali ko'rsatadi - chunka per-user o'rnatilgan Python'ni
 # SYSTEM akkaunti PATH'dan topa OLAMAYDI, shuning uchun TO'LIQ YO'L kerak.
 param(
-    [string]$PythonPath = ''
+    [string]$PythonPath = '',
+    # -NoRestart: faqat vazifalarni ro'yxatdan o'tkazadi, hoziroq ishga
+    # tushirmaydi va mavjud bot nusxalarini to'xtatmaydi.
+    [switch]$NoRestart
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +38,12 @@ if ($PythonPath -and (Test-Path $PythonPath)) {
     $python    = if ($pythonCmd) { $pythonCmd.Source } else { 'python' }
 }
 $mainPy     = Join-Path $proj 'main.py'
+$loop       = Join-Path $scriptsDir 'autostart_loop.ps1'
 Write-Host "Ishlatiladigan python: $python"
+
+# SYSTEM akkaunti per-user Python'ni PATH'dan topa olmaydi - yo'lni faylga
+# yozib qo'yamiz, autostart_loop.ps1 shu yerdan o'qiydi.
+Set-Content -Path (Join-Path $scriptsDir '.python_path') -Value $python -Encoding ASCII -NoNewline
 
 if (-not (Test-Path $bat)) {
     Write-Error "autostart_all.bat topilmadi: $bat"; exit 1
@@ -42,9 +52,12 @@ if (-not (Test-Path $bat)) {
 # ---------------------------------------------------------------
 # VAZIFA 1 — Bot SYSTEM akkauntida, startup da (qulf ekranida ham)
 # ---------------------------------------------------------------
+# main.py'ni skript ichida ishga tushiramiz: skript python yo'lini topadi va
+# botni BIR MARTA ko'taradi. Takroriy nusxa Global mutex + memory\.bot.lock
+# bilan to'xtatiladi.
 $actionBot = New-ScheduledTaskAction `
-    -Execute $python `
-    -Argument "`"$mainPy`"" `
+    -Execute 'powershell.exe' `
+    -Argument ("-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$loop`"") `
     -WorkingDirectory $proj
 
 $triggerBoot = New-ScheduledTaskTrigger -AtStartup
@@ -71,17 +84,21 @@ Register-ScheduledTask `
     -Trigger $triggerBoot `
     -Settings $settingsBot `
     -Principal $principal_system `
-    -Description "Yuna bot (main.py) - kompyuter yoqilganda SYSTEM akkauntida ishga tushadi (qulf ekranida ham)" `
+    -Description "Yuna bot (main.py) - kompyuter yoqilganda SYSTEM akkauntida bir marta ishga tushadi (qulf ekranida ham)" `
     -Force | Out-Null
 
 Write-Host "OK: 'AI_Bot_Agent_Startup' (SYSTEM, AtStartup) ro'yxatdan o'tdi."
 
 # ---------------------------------------------------------------
-# VAZIFA 2 — Bot + Kampanion, logon da (foydalanuvchi kirganda)
+# VAZIFA 2 — Kampanion (GUI), logon da (foydalanuvchi kirganda)
+# Bot bu yerda TAKRORLANMAYDI: uni 1-vazifa (SYSTEM sikl) yuritadi.
+# Ilgari ikkita sikl ochilib, ular memory\.bot.lock uchun kurashardi va
+# yutqazgani har 10 soniyada bekorga qayta urinardi.
 # ---------------------------------------------------------------
+$companionBat = Join-Path $scriptsDir 'run_companion.bat'
 $actionAll = New-ScheduledTaskAction `
     -Execute 'cmd.exe' `
-    -Argument "/c `"$bat`"" `
+    -Argument "/c `"$companionBat`"" `
     -WorkingDirectory $proj
 
 $triggerLogon = New-ScheduledTaskTrigger -AtLogOn
@@ -95,16 +112,45 @@ $settingsAll = New-ScheduledTaskSettingsSet `
     -ExecutionTimeLimit ([TimeSpan]::Zero)
 $settingsAll.Hidden = $true
 
+# DIQQAT: -RunLevel Highest BU YERDA YO'Q. Kampanion - GUI (PySide6).
+# Administrator tokenida ko'tarilgan pythonw oynasi osilib qoladi
+# (Event Log: "Application Hang: pythonw.exe", AppHangB1), shuning uchun
+# oddiy foydalanuvchi darajasida ishga tushiriladi.
 Register-ScheduledTask `
     -TaskName 'AI_Bot_Agent_Autostart' `
     -Action $actionAll `
     -Trigger $triggerLogon `
     -Settings $settingsAll `
-    -RunLevel Highest `
-    -Description "Yuna bot + kampanion - logon paytida birga ishga tushadi" `
+    -Description "Yuna kampanioni (GUI) - foydalanuvchi kirganda ishga tushadi. Botni AI_Bot_Agent_Startup yuritadi." `
     -Force | Out-Null
 
 Write-Host "OK: 'AI_Bot_Agent_Autostart' (AtLogon + kampanion) ro'yxatdan o'tdi."
+
+# ---------------------------------------------------------------
+# ISHGA TUSHIRISH — mavjud (eski/qo'lda ochilgan) nusxalarni to'xtatib,
+# yangi vazifalarni hoziroq ko'taramiz. Aks holda keyingi rebootgacha
+# hech narsa o'zgarmaydi va eski nusxa bilan qulf uchun kurash boshlanadi.
+# ---------------------------------------------------------------
+if (-not $NoRestart) {
+    Write-Host ""
+    Write-Host "Eski nusxalar to'xtatilmoqda..."
+    Stop-ScheduledTask -TaskName 'AI_Bot_Agent_Startup'   -ErrorAction SilentlyContinue
+    Stop-ScheduledTask -TaskName 'AI_Bot_Agent_Autostart' -ErrorAction SilentlyContinue
+    Get-CimInstance Win32_Process |
+        Where-Object { $_.CommandLine -match 'autostart_loop\.ps1|autostart_all\.bat' } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    # Bot + kampanion jarayonlari. SYSTEM nusxasi ham to'xtatiladi
+    # (skript administrator sifatida ishlayapti).
+    Get-CimInstance Win32_Process |
+        Where-Object { $_.Name -match '^python' -and $_.CommandLine -match 'main\.py|companion\.py' } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
+
+    Start-ScheduledTask -TaskName 'AI_Bot_Agent_Startup'
+    Start-ScheduledTask -TaskName 'AI_Bot_Agent_Autostart'
+    Write-Host "Vazifalar hoziroq ishga tushirildi (bot + kampanion)."
+}
+
 Write-Host ""
 Write-Host "Tekshirish:"
 Write-Host "  schtasks /query /tn AI_Bot_Agent_Startup   /v /fo LIST"

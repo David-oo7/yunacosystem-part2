@@ -317,12 +317,12 @@ Boshqa foydali fayllar (barchasi `scripts\` papkasida):
 - **`..\Yuna_Start.exe`** — loyiha ildizidagi bitta kliklik ishga tushiruvchi: bot + kampanionni birga fonga chiqaradi. Qayta yig'ish uchun: `scripts\build_exe.bat` (manba: `scripts\launcher.cs`, Windows'dagi `csc.exe` bilan). **Eslatma:** u "allaqachon ishlayaptimi?"ni WMI `CommandLine` orqali tekshiradi; bot SYSTEM/elevated jarayon bo'lsa, oddiy (elevated bo'lmagan) Start uni **ko'ra olmaydi** va dublikat ochadi — shuning uchun Start'ni ham administrator sifatida ishga tushirgan ma'qul.
 - **`..\Yuna_Stop.exe`** — loyiha ildizidagi bitta kliklik to'xtatuvchi. Ular ketma-ket: (1) admin bo'lmasa UAC so'raydi (SYSTEM jarayonlarini ko'rish/oldirish shart), (2) `SeDebugPrivilege`ni yoqadi, (3) `schtasks /End` bilan `AI_Bot_Agent_Startup` va `AI_Bot_Agent_Autostart` vazifalarini to'xtatadi, (4) qo'riq sikl → bot (main.py) → kampanionni o'ldiradi (`Kill` ishlamasa `taskkill /F /T`), (5) qayta tekshirib, **qolgan PID'larni ham halol ko'rsatadi**. Qayta yig'ish: `scripts\build_stop_exe.bat` (manba: `scripts\stopper.cs`).
 - `run_bot.bat` — botni hoziryoq fonga ishga tushiradi (eski nusxalarni to'xtatib); oynani yopsa ham bot o'lmaydi
-- `autostart_all.bat` — fonga yashirin siklni yoqadi (mutex: ikki marta bossa ziddiyat bo'lmaydi)
+- `autostart_all.bat` — bot va kampanionni birdan, bir marta fonga yashirin ishga tushiradi (mutex: ikki marta bossa ziddiyat bo'lmaydi)
 - `stop_bot.bat` — hozir fonda ishlab turgan botni to'xtatadi
 - `uninstall_autostart.bat` — avtomatik ishga tushirishni bekor qiladi
 - `memory\bot.log` — botning ishlash jurnali (xatolarni shu yerdan ko'rish mumkin)
 
-Eslatma: agent xato bilan to'xtab qolsa, fonga sikl uni 10 soniyadan keyin avtomatik qayta ishga tushiradi.
+Eslatma: bot va kampanion har bootda bir marta ishga tushadi. To'xtasa yoki xato bersa, avtomatik qayta ko'tarilmaydi; qayta ishga tushirish uchun `scripts\run_bot.bat`.
 
 ## Ovozli javob (TTS) - qanday ishlaydi
 

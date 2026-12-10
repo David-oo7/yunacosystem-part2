@@ -8,6 +8,7 @@ memory/screenshots/
 memory/camera/
 memory/bot.log*
 memory/bot_stdout.log*
+memory/companion_stdout.log*
 memory/file_browser.log*
 
 memory/webapp.log*
@@ -59,6 +60,8 @@ launcher_app/*.jks
 /_backup_*
 # Ikki nusxa kafolati qulf fayllari (core/singleton.py) - lokal holat
 memory/*.lock
+# O'rnatuvchi yozadigan python yo'li - har mashinada boshqacha
+scripts/.python_path
 
 .vercel
 .env*

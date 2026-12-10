@@ -5,6 +5,7 @@ Rol (AELIRA_ROLE) ga qarab:
   - server : bitta backend — REST/WS API (Android + Windows) + Telegram bot.
 """
 import logging
+import sys
 
 from core.logging_setup import setup_logging
 from core.config import config
@@ -127,11 +128,18 @@ def _run_hub():
 def main():
     problems = check_config()
     if problems:
+        # Sabab HAR DOIM bot.log'da ko'rinishi kerak: bot darhol to'xtaydi.
+        logger.error(
+            "BOT ISHGA TUSHMADI: konfiguratsiya to'liq emas (%d muammo):", len(problems)
+        )
+        for p in problems:
+            logger.error("  SABAB: %s", p)
         print("Konfiguratsiyada muammolar bor:")
         for p in problems:
             print(f"  - {p}")
         print("\n.env faylini to'ldiring va qayta ishga tushiring.")
-        return
+        print("Batafsil: memory/bot.log")
+        raise SystemExit(2)
 
     for w in get_warnings():
         logger.warning(w)
@@ -146,4 +154,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        # Kutilmagan xato: to'liq traceback bot.log'ga yoziladi.
+        logger.exception("BOT YIQILDI: kutilmagan xato. to'liq traceback quyida:")
+        print(
+            "BOT YIQILDI: sababi memory/bot.log faylida (oxirgi 'BOT YIQILDI' yozuvi).",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)

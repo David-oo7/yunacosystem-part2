@@ -14,7 +14,6 @@ import math
 import os
 import random
 import re
-import subprocess
 import sys
 import time
 
@@ -2152,10 +2151,6 @@ class VoiceEnrollDialog(QDialog):
 
 
 # ------------------------------------------------------------------- oyna
-# Foydalanuvchi menyudan 'Chiqish'ni tanlaganda o'rnatiladi. Bu bayroq
-# quyidagi watchdog (_relaunch_self) ilovani qayta ko'tarishining oldini
-# oladi - ya'ni 'Chiqish' haqiqiy, butunlay chiqish bo'ladi.
-USER_EXIT = False
 
 
 class Companion(QWidget):
@@ -3055,14 +3050,7 @@ class Companion(QWidget):
             self.input.clearFocus()
 
     def quit_app(self):
-        """Menyudagi 'Chiqish' - kompanionni butunlay yopadi.
-
-        USER_EXIT bayrog'ini ko'taradi, shunda __main__ oxiridagi watchdog
-        (_relaunch_self) yangi nusxani ko'tarmaydi. Aks holda oddiy app.quit()
-        qayta tug'ilishga olib kelar edi ('never-close' dizayni).
-        """
-        global USER_EXIT
-        USER_EXIT = True
+        """Menyudagi 'Chiqish' - kompanionni butunlay yopadi."""
         try:
             if getattr(self, "tray", None) is not None:
                 self.tray.hide()
@@ -3955,16 +3943,36 @@ def _install_crash_guard():
     sys.excepthook = _hook
 
 
-def _relaunch_self():
-    """O'zining yangi (detached) nusxasini ishga tushiradi — watchdog."""
+_INSTANCE_HANDLE = None
+
+
+def _single_instance_guard():
+    """Ikkinchi kompanion nusxasi ochilmasin (Windows named mutex).
+
+    True  - bu birinchi nusxa, ishlash mumkin.
+    False - boshqa nusxa allaqachon ishlayapti, darhol chiqamiz.
+    Har bootda faqat bitta oyna ko'rinadi.
+    """
+    global _INSTANCE_HANDLE
+    if os.name != "nt":
+        return True
     try:
-        kw = {}
-        if os.name == "nt":
-            # DETACHED | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
-            kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000
-        subprocess.Popen([sys.executable, os.path.abspath(__file__)], **kw)
-    except OSError:
-        pass
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
+        kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        handle = kernel32.CreateMutexW(None, False, "Local\\YunaCompanionSingleInstance")
+        if not handle:
+            return True
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            kernel32.CloseHandle(handle)
+            return False
+        _INSTANCE_HANDLE = handle
+        return True
+    except (OSError, AttributeError):
+        return True
 
 
 def main():
@@ -4001,10 +4009,12 @@ if __name__ == "__main__":
     if "--enroll-face" in sys.argv:
         sys.exit(run_face_enroll_mode())   # yuz qulfiga ega namunasi
     _install_crash_guard()
+    if not _single_instance_guard():
+        # Ikkinchi nusxa: oyna ochmaymiz va qayta ko'tarilmaymiz.
+        os._exit(0)
     try:
         main()
-    except BaseException:  # noqa: BLE001 - chiqish yo'q, qayta ko'tarilamiz
+    except BaseException:  # noqa: BLE001 - xato crash.log'ga yoziladi
         pass
-    if not USER_EXIT:                     # 'Chiqish' tanlansa qayta ko'tarilmaydi
-        _relaunch_self()                  # aks holda yopilib qo'ymaymiz — yangi nusxa
+    # Avto-qayta ko'tarish YO'Q: kompanion bir marta ochiladi va shu holatda qoladi.
     os._exit(0)
