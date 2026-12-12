@@ -490,6 +490,18 @@ class Config:
         return hashlib.sha256(seed).hexdigest()[:32]
 
     @property
+    def cloud_db_enabled(self) -> bool:
+        """Suhbat tarixi/xotira Supabase'ga yozilsinmi?
+
+        Supabase jadvallari tayyor bo'lmasa yoki faqat userbot sessiyasi uchun
+        kerak bo'lsa `YUNA_CLOUD_DB=0` qo'yiladi — bunda sqlite ishlatiladi va
+        bot xato bermaydi.
+        """
+        return os.getenv("YUNA_CLOUD_DB", "1").strip().lower() not in (
+            "0", "false", "no", "off"
+        )
+
+    @property
     def bot_in_process(self) -> bool:
         """Telegram bot shu jarayonda polling qilsinmi?
 

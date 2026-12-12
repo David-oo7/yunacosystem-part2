@@ -21,8 +21,14 @@ _SENSITIVE_MEMORY_PATTERNS = (
 
 def _cloud():
     """Agar Supabase to'liq sozlangan bo'lsa `memory.cloud` modulini qaytaradi,
-    aks holda None (lokal sqlite ishlatiladi - test/offline fallback)."""
-    if getattr(config, "supabase_configured", False):
+    aks holda None (lokal sqlite ishlatiladi - test/offline fallback).
+
+    `YUNA_CLOUD_DB=0` bo'lsa har doim sqlite: Supabase jadvallari tayyor
+    bo'lmasa (ae_messages 404) bot har xabarda yiqilib qolmasin.
+    """
+    if getattr(config, "cloud_db_enabled", True) and getattr(
+        config, "supabase_configured", False
+    ):
         from memory import cloud
         return cloud
     return None
