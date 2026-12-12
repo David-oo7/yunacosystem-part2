@@ -30,6 +30,12 @@ from pydantic import BaseModel, Field
 from core.config import config
 from server import service
 
+# Root logger: konsol (Render logi) + memory/bot.log. Busiz handler ichidagi
+# xato traceback'i Render logida ko'rinmay qoladi.
+from core.logging_setup import setup_logging
+
+setup_logging()
+
 logger = logging.getLogger(__name__)
 
 

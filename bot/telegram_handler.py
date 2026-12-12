@@ -1360,9 +1360,12 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     logger.exception("Kutilmagan xato yuz berdi", exc_info=err)
     try:
         if isinstance(update, Update) and update.effective_message:
+            # Egasi uchun qisqa sabab ham ko'rsatiladi (to'liq traceback jurnalda).
+            detail = ""
+            if err is not None and _allowed(update.effective_user.id if update.effective_user else 0):
+                detail = f"\n\nSabab: {type(err).__name__}: {str(err)[:300]}"
             await update.effective_message.reply_text(
-                "⚠️ Kutilmagan ichki xato yuz berdi. Jurnalga yozildi (memory/bot.log), "
-                "iltimos qayta urinib ko'ring."
+                "⚠️ Kutilmagan ichki xato yuz berdi. Qayta urinib ko'ring." + detail
             )
     except Exception:
         pass
