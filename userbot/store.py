@@ -109,6 +109,43 @@ def _ensure_tables(conn: sqlite3.Connection):
             created_at REAL NOT NULL
         )"""
     )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_unanswered (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_id INTEGER NOT NULL,
+            peer_id INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            created_at REAL NOT NULL
+        )"""
+    )
+    _migrate_chat_state(conn)
+
+
+# Suhbat holati uchun qo'shimcha ustunlar (eski bazada ham qo'shiladi).
+CHAT_STATE_COLUMNS = {
+    "state": "TEXT NOT NULL DEFAULT 'idle'",
+    "state_until": "REAL NOT NULL DEFAULT 0",
+    "last_greeting_at": "REAL NOT NULL DEFAULT 0",
+    "last_alert_at": "REAL NOT NULL DEFAULT 0",
+    "forwarded": "INTEGER NOT NULL DEFAULT 0",
+}
+
+
+def _migrate_chat_state(conn: sqlite3.Connection) -> None:
+    """Mavjud `userbot_chat_state` jadvaliga yangi ustunlarni qo'shadi."""
+    existing = {
+        row[1] for row in conn.execute("PRAGMA table_info(userbot_chat_state)").fetchall()
+    }
+    for name, definition in CHAT_STATE_COLUMNS.items():
+        if name in existing:
+            continue
+        try:
+            conn.execute(
+                f"ALTER TABLE userbot_chat_state ADD COLUMN {name} {definition}"
+            )
+        except sqlite3.OperationalError:
+            # Ustun allaqachon bor (ikki jarayon bir vaqtda migratsiya qilsa).
+            pass
 
 
 def init_db():
@@ -298,14 +335,20 @@ def import_snapshot(owner_tg_id: int, data: dict) -> bool:
             try:
                 conn.execute(
                     """INSERT OR REPLACE INTO userbot_chat_state
-                           (account_id, peer_id, paused_until, intro_sent, last_reply_at)
-                       VALUES (?, ?, ?, ?, ?)""",
+                           (account_id, peer_id, paused_until, intro_sent, last_reply_at,
+                            state, state_until, last_greeting_at, last_alert_at, forwarded)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         account_id,
                         int(state.get("peer_id")),
                         float(state.get("paused_until") or 0),
                         int(state.get("intro_sent") or 0),
                         float(state.get("last_reply_at") or 0),
+                        str(state.get("state") or "idle"),
+                        float(state.get("state_until") or 0),
+                        float(state.get("last_greeting_at") or 0),
+                        float(state.get("last_alert_at") or 0),
+                        int(state.get("forwarded") or 0),
                     ),
                 )
             except (TypeError, ValueError):
@@ -515,6 +558,62 @@ def mark_intro_sent(account_id: int, peer_id: int):
                ON CONFLICT(account_id, peer_id) DO UPDATE SET intro_sent = 1""",
             (int(account_id), int(peer_id)),
         )
+
+
+CHAT_STATE_FIELDS = set(CHAT_STATE_COLUMNS) | {"paused_until", "intro_sent"}
+
+
+def update_chat_state(account_id: int, peer_id: int, **values):
+    """Suhbat holatining ruxsat etilgan maydonlarini yangilaydi."""
+    updates = {key: value for key, value in values.items() if key in CHAT_STATE_FIELDS}
+    if not updates:
+        return
+    assignment = ", ".join(f"{key} = ?" for key in updates)
+    with _db() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO userbot_chat_state (account_id, peer_id) VALUES (?, ?)",
+            (int(account_id), int(peer_id)),
+        )
+        conn.execute(
+            f"UPDATE userbot_chat_state SET {assignment} "
+            "WHERE account_id = ? AND peer_id = ?",
+            (*updates.values(), int(account_id), int(peer_id)),
+        )
+
+
+def add_unanswered(account_id: int, peer_id: int, text: str):
+    """Lokal tizim javob bera olmagan xabarni saqlaydi (keyin o'rgatish uchun)."""
+    body = " ".join((text or "").split())[:1000]
+    if not body:
+        return
+    with _db() as conn:
+        conn.execute(
+            """INSERT INTO userbot_unanswered (account_id, peer_id, text, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (int(account_id), int(peer_id), body, time.time()),
+        )
+        conn.execute(
+            """DELETE FROM userbot_unanswered WHERE id NOT IN (
+                   SELECT id FROM userbot_unanswered ORDER BY id DESC LIMIT 200
+               )"""
+        )
+
+
+def list_unanswered(limit: int = 20) -> list[dict]:
+    """Javobsiz xabarlar ro'yxati (yangisidan eskisiga)."""
+    with _db() as conn:
+        rows = conn.execute(
+            "SELECT id, peer_id, text, created_at FROM userbot_unanswered "
+            "ORDER BY id DESC LIMIT ?",
+            (max(1, int(limit)),),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def count_unanswered() -> int:
+    with _db() as conn:
+        row = conn.execute("SELECT COUNT(*) AS total FROM userbot_unanswered").fetchone()
+    return int(row["total"] if row else 0)
 
 
 def mark_replied(account_id: int, peer_id: int):

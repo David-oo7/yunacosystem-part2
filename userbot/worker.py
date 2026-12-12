@@ -42,6 +42,7 @@ from core.logging_setup import setup_logging
 from userbot import manager
 from userbot import remote_store
 from userbot import store as userbot_store
+from userbot.local_reply import state as local_reply_state
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ STATE = {
 
 
 def _status_payload() -> dict:
-    return {
+    payload = {
         "status": "ok",
         "worker": True,
         "userbot": STATE["userbot"],
@@ -91,6 +92,9 @@ def _status_payload() -> dict:
         "bot_paused": _lease_active(),
         "uptime_seconds": int(time.time() - float(STATE["started_at"])),
     }
+    # reply_mode / ai_fail_count / last_ai_error - lokal zaxira holati.
+    payload.update(local_reply_state.snapshot())
+    return payload
 
 
 class _HealthHandler(BaseHTTPRequestHandler):

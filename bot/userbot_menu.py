@@ -7,6 +7,7 @@ ham), o'qilgach foydalanuvchining xabari darhol o'chiriladi va hech qayerda
 saqlanmaydi. Faqat OWNER_ID ishlata oladi.
 """
 import logging
+import os
 import time
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -66,6 +67,7 @@ def _menu_keyboard() -> InlineKeyboardMarkup:
             ),
         ])
         rows.append([InlineKeyboardButton("🗂 Chat qoidalari", callback_data="ub_rules")])
+        rows.append([InlineKeyboardButton("🧩 Lokal javoblar", callback_data="ub_local")])
         rows.append([
             InlineKeyboardButton(
                 f"⏸ Pauza: {settings['pause_minutes_after_my_reply']} daq",
@@ -93,6 +95,25 @@ def _rules_keyboard() -> InlineKeyboardMarkup:
             )])
     rows.append([InlineKeyboardButton("⬅️ Orqaga", callback_data="ub_menu")])
     return InlineKeyboardMarkup(rows)
+
+
+def _local_keyboard() -> InlineKeyboardMarkup:
+    """Lokal zaxira bo'limi tugmalari."""
+    from userbot.local_reply import state as local_state
+
+    toggle = "⛔ O'chirish" if local_state.enabled() else "✅ Yoqish"
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(toggle, callback_data="ub_local_toggle")],
+        [InlineKeyboardButton("❓ Javobsiz xabarlar", callback_data="ub_local_unknown")],
+        [InlineKeyboardButton("⬅️ Orqaga", callback_data="ub_menu")],
+    ])
+
+
+def _local_text() -> str:
+    from userbot.local_reply import engine as local_engine
+
+    parts = [local_engine.status_text(), f"Javobsiz xabarlar: {store.count_unanswered()}"]
+    return "\n".join(parts)
 
 
 def _confirm_keyboard() -> InlineKeyboardMarkup:
@@ -381,6 +402,33 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(
             manager.rules_text(owner), reply_markup=_rules_keyboard(), parse_mode=None
         )
+        return
+
+    if data == "ub_local":
+        await query.edit_message_text(
+            _local_text(), reply_markup=_local_keyboard(), parse_mode=None
+        )
+        return
+
+    if data == "ub_local_toggle":
+        from userbot.local_reply import state as local_state
+
+        os.environ["USERBOT_LOCAL_FALLBACK"] = "0" if local_state.enabled() else "1"
+        await query.edit_message_text(
+            _local_text(), reply_markup=_local_keyboard(), parse_mode=None
+        )
+        return
+
+    if data == "ub_local_unknown":
+        items = store.list_unanswered(10)
+        if not items:
+            await query.message.reply_text("Javobsiz xabar yo'q.")
+            return
+        lines = ["❓ Javobsiz xabarlar (yangi \u2192 eski):"]
+        for item in items:
+            when = time.strftime("%d.%m %H:%M", time.localtime(float(item["created_at"])))
+            lines.append(f"• {when} [{item['peer_id']}] {item['text'][:160]}")
+        await query.message.reply_text("\n".join(lines), parse_mode=None)
         return
 
     if data in ("ub_rule_deny", "ub_rule_allow"):

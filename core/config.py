@@ -126,6 +126,44 @@ class Config:
         )
 
     @property
+    def userbot_local_fallback(self) -> bool:
+        """AI ishlamay qolganda lokal (qoidalar) javoblarga o'tilsinmi."""
+        value = os.getenv("USERBOT_LOCAL_FALLBACK", "1").strip().lower()
+        return value not in ("0", "false", "no", "off")
+
+    @property
+    def local_fallback_after_fails(self) -> int:
+        """Necha ketma-ket AI xatosidan keyin lokal rejim yoqiladi."""
+        try:
+            return max(1, int(os.getenv("LOCAL_FALLBACK_AFTER_FAILS", "3")))
+        except (TypeError, ValueError):
+            return 3
+
+    @property
+    def local_fallback_probe_seconds(self) -> int:
+        """Lokal rejimda AI'ni qayta tekshirish oralig'i."""
+        try:
+            return max(10, int(os.getenv("LOCAL_FALLBACK_PROBE_SECONDS", "60")))
+        except (TypeError, ValueError):
+            return 60
+
+    @property
+    def local_ai_timeout_seconds(self) -> float:
+        """Bitta AI javobi uchun kutish limiti."""
+        try:
+            return float(max(5, int(os.getenv("LOCAL_AI_TIMEOUT_SECONDS", "20"))))
+        except (TypeError, ValueError):
+            return 20.0
+
+    @property
+    def local_unknown_cooldown_min(self) -> int:
+        """Noma'lum xabarga "ushlab turish" javobi oralig'i (daqiqa)."""
+        try:
+            return max(1, int(os.getenv("LOCAL_UNKNOWN_COOLDOWN_MIN", "180")))
+        except (TypeError, ValueError):
+            return 180
+
+    @property
     def userbot_available(self) -> bool:
         """Bu jarayonda userbot ishlashi mumkinmi (lokal yoki cloud, kalitlar bor)."""
         return (

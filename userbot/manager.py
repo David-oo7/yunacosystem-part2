@@ -9,12 +9,15 @@ Shu tufayli botning asosiy loop'i bloklanmaydi.
 import asyncio
 import logging
 import random
+import re
 import threading
 import time
 from collections import deque
 
 from core.config import config
-from userbot import store
+from userbot import chat_state, store
+from userbot.local_reply import engine as local_engine
+from userbot.local_reply import state as local_state
 from userbot.logic import (
     INTRO_TEXT,
     pause_seconds,
@@ -108,13 +111,16 @@ def set_notifier(fn):
     _notifier = fn
 
 
-def _notify(owner: int, text: str):
+def _notify(owner: int, text: str) -> bool:
+    """Egasiga xabar yuboradi. True -> yuborishga urinildi (va'da uchun)."""
     if not _notifier:
-        return
+        return False
     try:
         _notifier(owner, text)
+        return True
     except Exception:
         logger.warning("Userbot ogohlantirishini yuborib bo'lmadi")
+        return False
 
 
 def running() -> bool:
@@ -354,18 +360,108 @@ def resolve_chat(identifier: str) -> tuple[int, str]:
 
 # ---- Javob yo'li ----
 
-def _generate_reply(text: str, history: list[dict] | None = None) -> str:
-    """AI zanjiri (toolsiz) orqali javob. Bloklovchi - thread'da chaqiriladi.
+def _chat_with_timeout(provider, messages: list[dict], timeout: float):
+    """AI javobini ko'pi bilan `timeout` soniyada oladi.
 
-    Tarix yuboriladi: shunda Yuna avval aytilganini takrorlamaydi (4-bo'lim).
+    Model osilib qolsa asosiy oqim kutib qolmaydi: TimeoutError ko'tariladi
+    va lokal rejimga o'tiladi.
     """
-    from providers.factory import get_active_provider
+    outcome: dict = {}
 
+    def runner() -> None:
+        try:
+            outcome["value"] = provider.chat(messages)
+        except BaseException as exc:  # noqa: BLE001 - chaqiruvchiga uzatamiz
+            outcome["error"] = exc
+
+    thread = threading.Thread(target=runner, daemon=True, name="userbot-ai")
+    thread.start()
+    thread.join(max(0.0, timeout))
+    if thread.is_alive():
+        raise TimeoutError(f"{timeout:.0f} soniyada javob kelmadi")
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome.get("value")
+
+
+def _error_reason(exc: Exception) -> str:
+    """AI xatosini qisqa turga ajratadi: 401/402/429/5xx/timeout/other."""
+    text = f"{type(exc).__name__}: {exc}".lower()
+    for code in ("401", "403", "402", "429"):
+        if code in text:
+            return code
+    if "timeout" in text or "vaqt" in text or "kutmadi" in text:
+        return "timeout"
+    match = re.search(r"\b5\d\d\b", text)
+    if match:
+        return "5xx"
+    return "other"
+
+
+def _generate_reply(
+    text: str,
+    history: list[dict] | None = None,
+    hint: str = "",
+    peer_id: int = 0,
+    owner: int = 0,
+) -> tuple[str, str]:
+    """Javob qaytaradi: (matn, manba). Manba: ai / local / hold / ''.
+
+    Tartib: AI -> (xato bo'lsa) lokal tizim -> "ushlab turish" -> jim.
+    Lokal rejim faqat AI ishlamaganda ishlaydi; probe muvaffaqiyatli bo'lsa
+    AI'ga avtomatik qaytiladi.
+    """
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    if hint:
+        messages.append({"role": "system", "content": hint})
     messages.extend(history or [])
     messages.append({"role": "user", "content": scrub_secrets(text)[:4000]})
-    response = get_active_provider().chat(messages)
-    return (getattr(response, "text", "") or "").strip()
+
+    skip_ai = (
+        local_state.mode() == local_state.MODE_LOCAL and not local_state.probe_due()
+    )
+    if not skip_ai:
+        if local_state.mode() == local_state.MODE_LOCAL:
+            local_state.mark_probe()
+        from providers.factory import get_active_provider
+
+        provider = get_active_provider()
+        last_error = ""
+        for attempt in (0, 1):
+            try:
+                response = _chat_with_timeout(provider, messages, local_state.ai_timeout())
+                body = (getattr(response, "text", "") or "").strip()
+                if not body:
+                    raise RuntimeError("bo'sh javob")
+            except Exception as exc:  # noqa: BLE001 - keyingi urinish/lokal rejim
+                last_error = _error_reason(exc)
+                logger.warning(
+                    "Userbot AI xatosi (%s): %s", last_error, str(exc)[:160]
+                )
+                if attempt == 0:
+                    time.sleep(1.0)
+                continue
+            if local_state.on_ai_success():
+                _notify(owner, "✅ AI tiklandi. Odatdagi rejimga qaytdim.")
+            return body, "ai"
+
+        if local_state.on_ai_failure(last_error):
+            _notify(
+                owner,
+                f"⚠️ AI ishlamayapti (sabab: {last_error}). Lokal rejimga o'tdim.",
+            )
+
+    if not local_state.enabled():
+        return "", ""
+    result = local_engine.get_local_reply(text, peer_id=peer_id)
+    if result is None:
+        return "", ""
+    if result.notify:
+        _notify(
+            owner,
+            f"⚠️ Lokal rejim: xabar egasiga yo'naltirildi (sabab: {result.intent}).",
+        )
+    return result.text, result.kind
 
 
 def _sender_label(sender, peer_id: int) -> str:
@@ -382,7 +478,7 @@ def _sender_label(sender, peer_id: int) -> str:
 
 
 def _report(owner: int, peer_id: int, reasons: list[str], sender: str,
-            incoming: str, reply: str):
+            incoming: str, reply: str, source: str = "ai"):
     """Muhim xabar haqida egaga xabar (9-bo'lim), takrorlanmasdan."""
     if not reasons:
         return
@@ -391,6 +487,10 @@ def _report(owner: int, peer_id: int, reasons: list[str], sender: str,
     if now - float(_reports.get(key) or 0) < REPORT_COOLDOWN:
         return
     _reports[key] = now
+    if source == "local":
+        reply = f"(lokal javob) {reply}"
+    elif source == "hold":
+        reply = f"(lokal javob) {reply}"
     if len(_reports) > 100:
         cutoff = now - REPORT_COOLDOWN
         for k in [k for k, ts in _reports.items() if ts < cutoff]:
@@ -472,16 +572,84 @@ async def _on_incoming(event):
         return
 
     sender_label = _sender_label(sender, peer_id)
-    history = store.get_history(account_id, peer_id)
-    try:
-        reply = await asyncio.to_thread(_generate_reply, text, history)
-    except Exception:
-        logger.exception("Userbot: AI javobi olinmadi")
-        reply = ""
-    failed = not reply
-    if failed:
-        # 8-bo'lim: odamni jim qoldirmaymiz.
-        reply = FALLBACK_REPLY
+    now = time.time()
+    reply = ""
+    source = ""
+
+    awaiting = (
+        str(state.get("state") or "") == chat_state.STATE_AWAITING
+        and now < float(state.get("state_until") or 0)
+    )
+
+    if awaiting:
+        # Xabar kutish holati: har qanday xabar egasiga yetkaziladi.
+        forwarded = int(state.get("forwarded") or 0) + 1
+        _notify(owner, chat_state.forward_text(sender_label, text))
+        if forwarded >= chat_state.MAX_FORWARDED:
+            reply = chat_state.DELIVERED_REPLY
+            store.update_chat_state(
+                account_id, peer_id,
+                state=chat_state.STATE_IDLE, state_until=0, forwarded=0,
+            )
+        else:
+            reply = chat_state.WAITING_REPLY
+            store.update_chat_state(account_id, peer_id, forwarded=forwarded)
+        source = "state"
+    else:
+        intent = chat_state.detect_owner_intent(text)
+        if intent:
+            # "Dostonga xabarim bor": darhol ogohlantirish + kutish holati.
+            alert_sent = False
+            last_alert = float(state.get("last_alert_at") or 0)
+            if now - last_alert >= chat_state.ALERT_COOLDOWN:
+                alert_sent = _notify(
+                    owner, chat_state.urgent_alert_text(sender_label, text)
+                )
+                if alert_sent:
+                    store.update_chat_state(account_id, peer_id, last_alert_at=now)
+            store.update_chat_state(
+                account_id, peer_id,
+                state=chat_state.STATE_AWAITING,
+                state_until=now + chat_state.AWAITING_TTL,
+                forwarded=0,
+            )
+            # Va'da faqat ogohlantirish ketgandan keyin beriladi.
+            reply = (
+                chat_state.PROMISE_REPLY if alert_sent
+                else chat_state.NO_PROMISE_REPLY
+            )
+            source = "state"
+        else:
+            greeted = chat_state.greeted_recently(
+                float(state.get("last_greeting_at") or 0), now
+            )
+            if chat_state.is_greeting(text):
+                store.update_chat_state(account_id, peer_id, last_greeting_at=now)
+                greeted = True
+            history = store.get_history(account_id, peer_id)
+            hint = chat_state.style_hint(greeted)
+            try:
+                reply, source = await asyncio.to_thread(
+                    _generate_reply, text, history, hint, peer_id, owner
+                )
+            except Exception:
+                logger.exception("Userbot: AI javobi olinmadi")
+                reply, source = "", ""
+            if reply:
+                reply = chat_state.post_check(reply, greeted)
+                if not reply:
+                    # Faqat salom/keraksiz savoldan iborat javob qoldi.
+                    reply = "Eshitaman sizni."
+            if not reply:
+                # AI ham, lokal tizim ham javob bera olmadi: jim qolamiz va
+                # xabarni "javobsiz" ro'yxatiga yozamiz.
+                store.add_unanswered(account_id, peer_id, text)
+                _report(
+                    owner, peer_id, [*detect_alerts(text), "unanswered"],
+                    sender_label, text, "", "hold",
+                )
+                logger.info("Userbot: javob berilmadi (peer=%s)", peer_id)
+                return
 
     body = with_intro(reply, bool(state.get("intro_sent")))
     parts = split_reply(body)
@@ -503,9 +671,9 @@ async def _on_incoming(event):
         store.add_history(account_id, peer_id, "user", scrub_secrets(text))
         store.add_history(account_id, peer_id, "assistant", reply)
         reasons = detect_alerts(text)
-        if failed:
+        if source == "hold":
             reasons = [*reasons, "unanswered"]
-        _report(owner, peer_id, reasons, sender_label, text, reply)
+        _report(owner, peer_id, reasons, sender_label, text, reply, source)
     except Exception:
         logger.exception("Userbot: javobni yuborib bo'lmadi (peer=%s)", peer_id)
 
