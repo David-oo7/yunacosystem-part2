@@ -1372,7 +1372,25 @@ async def _start_userbot(application: Application) -> None:
     """Bazada ulangan akkaunt bo'lsa userbotni avtomatik ishga tushiradi (9.3)."""
     if not config.userbot_available or not config.owner_id:
         return
+
+    # Cloud'da disk efemer: sessiya Supabase'dan tiklanadi. Aks holda lokal baza
+    # bo'sh bo'lib, ulangan akkaunt "yo'q" deb hisoblanadi.
+    if config.userbot_remote_store:
+        from userbot import remote_store
+
+        try:
+            restored = await asyncio.to_thread(
+                remote_store.restore, config.owner_id
+            )
+            logger.info(
+                "Supabase sessiyasi: %s",
+                "tiklandi" if restored else "topilmadi",
+            )
+        except Exception:
+            logger.exception("Sessiyani Supabase'dan tiklab bo'lmadi")
+
     if userbot_store.get_account_public(config.owner_id) is None:
+        logger.info("Userbot: akkaunt ulanmagan (/userbot orqali ulanadi)")
         return
 
     loop = asyncio.get_running_loop()
@@ -1387,6 +1405,10 @@ async def _start_userbot(application: Application) -> None:
     try:
         if await asyncio.to_thread(userbot_manager.start, config.owner_id):
             logger.info("Userbot avtomatik ishga tushdi")
+            if config.userbot_remote_store:
+                from userbot import remote_store
+
+                await asyncio.to_thread(remote_store.start_autosync, config.owner_id)
     except Exception as e:
         logger.error("Userbot avtomatik ishga tushmadi: %s", e)
 

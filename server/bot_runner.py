@@ -63,6 +63,10 @@ class BotRunner:
             application = build_app()
             try:
                 await application.initialize()
+                # `initialize()` post_init'ni chaqirmaydi (faqat run_polling
+                # chaqiradi). Usiz userbot va uyqu rejasi tiklanmaydi.
+                if application.post_init is not None:
+                    await application.post_init(application)
                 await application.start()
                 if config.telegram_webhook_url:
                     url = (
