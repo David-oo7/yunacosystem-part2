@@ -1,0 +1,108 @@
+================================================================================
+ YUNA — BIRLASHTIRISH: NIMA QILINDI VA QANDAY YOQILADI
+================================================================================
+
+Reja: "Yuna_birlashtirish_rejasi.txt" (10 bosqich).
+Natija: BITTA bot, IKKI QISM — cloud (24/7) va laptop agent (faqat vositalar).
+
+
+--------------------------------------------------------------------------------
+ 1. TUZILMA (hozirgi papkalar)
+--------------------------------------------------------------------------------
+
+    core/, memory/, providers/   -> rejадаги "common" vazifasini bajaradi
+                                    (config, baza, AI mantiq, xavfsizlik)
+    bot/, userbot/, server/      -> cloud qismi: menyu, userbot, API
+    laptop_agent/                -> YANGI: Windows vositalari + WebSocket mijoz
+    cloud/agent_hub.py           -> YANGI: cloud tomonidagi agent shlyuzi
+    core/tools_schema.py         -> YANGI: 47 ta vosita sxemasi (Windows'siz)
+    core/tool_bridge.py          -> YANGI: vosita lokalmi yoki agentda?
+
+Alohida "common/" papkasi yaratilmadi: mavjud `core/` va `memory/` shu rolni
+bajaradi. Fayllarni ko'chirish esa ishlab turgan botni buzardi.
+
+
+--------------------------------------------------------------------------------
+ 2. BOSQICHLAR BO'YICHA HOLAT
+--------------------------------------------------------------------------------
+
+  1) Kodni ajratish .......... BAJARILDI
+     - `core/tools_schema.py`: sxemalar Windows kutubxonasiz yuklanadi.
+     - `core/tools_registry.py`: faqat dispatch (laptopda).
+     - `bot/telegram_handler.py`: Windows tool modullari kech (lazy) yuklanadi.
+     - Tekshirildi: cloud rejimida mss/cv2/pycaw yuklanmaydi.
+
+  2) Protokol ................ BAJARILDI
+     `laptop_agent/protocol.py`: HMAC-SHA256, 90 s TTL, ruxsat ro'yxati.
+
+  3) Cloud WebSocket endpoint  BAJARILDI
+     `wss://<xizmat>/agent/ws`, `AGENT_TOKEN` bilan, bitta agent.
+     Holat `/health` da: "agent": {"online": ..., "name": ...}.
+
+  4) Laptop agent ............ BAJARILDI
+     `python -m laptop_agent`; uzilsa 5-30 s orada qayta ulanadi;
+     vosita `asyncio.to_thread` ichida bajariladi.
+
+  5) Vosita chaqiruvi ........ BAJARILDI (AI yo'li)
+     Orchestrator `core/tool_bridge.execute` orqali ishlaydi. Agent oflayn
+     bo'lsa javob: "Kompyuter oflayn". Xavfli amallar avvalgidek Telegram'da
+     tasdiq so'raydi.
+     QOLDI: menyu tugmalari (skrinshot, kameradan video, musiqa kutubxonasi)
+     faylni to'g'ridan-to'g'ri yuboradi — cloud uchun fayl uzatish kerak.
+
+  6) Userbot cloud'da ......... BAJARILDI (env bilan)
+     `BOT_IN_CLOUD=1` + `USERBOT_IN_CLOUD=1`: bot va userbot bitta jarayonda.
+     Bunda `userbot/worker.py` alohida ishlamaydi (bitta token - bitta poller).
+
+  7) Eski lease .............. O'CHIRISH MUMKIN
+     `BOT_LEASE_ENABLED=0`. Modul o'chirilmadi: eski tuzilma hali ishlashi
+     mumkin, lekin yangi tuzilmada kerak emas.
+
+  8) 24/7 .................... QISMAN
+     Keep-alive (o'z `/health`iga ping) saqlangan. Bitta xizmatga o'tish
+     `render.yaml` da `yuna-cloud` bloki bilan tayyor. Deploy qilinmadi.
+     Bepul rejim oyiga ~750 soat beradi — bitta xizmatga yetadi.
+
+  9) Avtomatik ishga tushish . BAJARILDI
+     `scripts/install_agent_autostart.ps1` (Task Scheduler, pythonw, konsolsiz).
+
+  10) Sinov tartibi .......... `laptop_agent/README.txt` 4-bo'limda.
+
+
+--------------------------------------------------------------------------------
+ 3. YOQISH TARTIBI (bir marta)
+--------------------------------------------------------------------------------
+
+  A. Render'da yangi xizmat: `yuna-cloud` (blueprint `render.yaml` dan).
+     Env: TELEGRAM_BOT_TOKEN, OWNER_ID, ALLOWED_USER_IDS, BACKEND_API_KEY,
+          OPENROUTER_API_KEY, AGENT_TOKEN, AGENT_SECRET,
+          TG_API_ID, TG_API_HASH, SESSION_ENCRYPTION_KEY,
+          SUPABASE_SERVICE_ROLE_KEY (qolganlari blueprint'da bor).
+
+  B. `/health` ni tekshiring: "bot": {"running": true, "mode": "polling"}.
+
+  C. Laptopdagi eski botni to'xtating (Yuna_Stop.exe) — aks holda Telegram
+     "Conflict" beradi.
+
+  D. Dashboard'da eski `yuna-userbot` va `yuna-backend` xizmatlarini o'chiring.
+
+  E. Laptop `.env` ga AGENT_TOKEN, AGENT_SECRET, YUNA_AGENT_URL yozing va
+     `scripts/laptop_agent_start.bat` ni ishga tushiring.
+
+  F. `/health` da "agent": {"online": true} chiqishini kuting.
+
+  G. Telegram'dan sinang: "batareya qancha" -> haqiqiy javob.
+
+
+--------------------------------------------------------------------------------
+ 4. XAVFSIZLIK
+--------------------------------------------------------------------------------
+
+  - AGENT_TOKEN va AGENT_SECRET uzun va tasodifiy bo'lsin; faqat Render
+    Environment va laptop `.env` da. GitHub'ga yozilmaydi.
+  - Imzosiz, eskirgan (90 s dan keyin) yoki ruxsat ro'yxatida yo'q so'rov
+    agent tomonida rad etiladi.
+  - `/agent/ws` token bo'lmasa umuman ochilmaydi.
+  - ALLOWED_USER_IDS ikkala tomonda ham tekshiriladi.
+
+================================================================================

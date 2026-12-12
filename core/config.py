@@ -119,12 +119,19 @@ class Config:
         return value in ("1", "true", "yes", "on")
 
     @property
+    def userbot_in_cloud(self) -> bool:
+        """Bitta cloud xizmatida bot bilan birga userbot ham ishlasinmi."""
+        return os.getenv("USERBOT_IN_CLOUD", "").strip().lower() in (
+            "1", "true", "yes", "on"
+        )
+
+    @property
     def userbot_available(self) -> bool:
-        """Bu jarayonda userbot ishlashi mumkinmi (lokal, kalitlar bor)."""
+        """Bu jarayonda userbot ishlashi mumkinmi (lokal yoki cloud, kalitlar bor)."""
         return (
             self.userbot_enabled
-            and not self.cloud_mode
-            and self.role != "server"
+            and (not self.cloud_mode or self.userbot_in_cloud)
+            and (self.role != "server" or self.userbot_in_cloud)
             and bool(self.tg_api_id and self.tg_api_hash)
         )
 
@@ -481,6 +488,63 @@ class Config:
 
         seed = f"{self.telegram_token}:{self.backend_api_key}".encode("utf-8")
         return hashlib.sha256(seed).hexdigest()[:32]
+
+    @property
+    def bot_in_process(self) -> bool:
+        """Telegram bot shu jarayonda polling qilsinmi?
+
+        Lokalda har doim ha. Cloud'da faqat `BOT_IN_CLOUD=1` bo'lsa (bitta
+        xizmat: bot + userbot + agent shlyuzi).
+        """
+        if not self.cloud_mode:
+            return True
+        return os.getenv("BOT_IN_CLOUD", "").strip().lower() in (
+            "1", "true", "yes", "on"
+        )
+
+    @property
+    def bot_lease_enabled(self) -> bool:
+        """Eski lease tizimi (Render botini pauza qilish) ishlatilsinmi?
+
+        Yangi tuzilmada bot faqat cloud'da polling qiladi, shuning uchun
+        `BOT_LEASE_ENABLED=0` qo'yiladi.
+        """
+        return os.getenv("BOT_LEASE_ENABLED", "1").strip().lower() not in (
+            "0", "false", "no", "off"
+        )
+
+    # ---- Laptop agent (cloud <-> laptop ko'prigi) ----
+
+    @property
+    def agent_token(self) -> str:
+        """Agent ulanishini himoyalovchi token (cloud va agentda bir xil)."""
+        return os.getenv("AGENT_TOKEN", "").strip()
+
+    @property
+    def agent_secret(self) -> str:
+        """So'rov imzosi uchun HMAC kaliti. Bo'sh bo'lsa AGENT_TOKEN olinadi."""
+        return os.getenv("AGENT_SECRET", "").strip() or self.agent_token
+
+    @property
+    def agent_bridge(self) -> bool:
+        """Tool'lar laptop agent orqali bajarilsinmi (cloud rejimi)?"""
+        return os.getenv("AGENT_BRIDGE", "").strip().lower() in (
+            "1", "true", "yes", "on"
+        )
+
+    @property
+    def agent_url(self) -> str:
+        """Cloud manzili (agent shu yerga ulanadi)."""
+        return os.getenv("YUNA_AGENT_URL", "").strip()
+
+    @property
+    def agent_tool_timeout(self) -> float:
+        """Bitta masofaviy vosita uchun kutish vaqti (soniya)."""
+        try:
+            value = float(os.getenv("AGENT_TOOL_TIMEOUT", "120") or 120)
+        except ValueError:
+            value = 120.0
+        return max(10.0, min(value, 600.0))
 
     @property
     def cloud_mode(self) -> bool:

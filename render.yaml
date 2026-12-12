@@ -1,10 +1,86 @@
-# Render Blueprint — ikki xizmat:
-#   1. yuna-userbot  — Telegram userbot (doimiy jarayon, polling).
-#   2. yuna-backend  — FastAPI backend (cloud rejim, LLM javoblari).
+# Render Blueprint — uchta blok, lekin MAQSAD bitta xizmat:
+#   1. yuna-cloud    — YANGI: bot + userbot + API + laptop agent shlyuzi (24/7).
+#   2. yuna-backend  — ESKI backend (yuna-cloud ishlagach o'chiriladi).
+#   3. yuna-userbot  — ESKI userbot worker (yuna-cloud ishlagach o'chiriladi).
+#
+# O'TISH TARTIBI (muhim - bitta token, bitta poller):
+#   a) yuna-cloud'ni yarating va env'larni to'ldiring;
+#   b) `/health` da "bot": {"running": true} chiqishini kuting;
+#   c) laptopdagi eski botni to'xtating (Yuna_Stop.exe);
+#   d) yuna-userbot va yuna-backend xizmatlarini dashboard'da o'chiring;
+#   e) laptopda agentni ishga tushiring (scripts/laptop_agent_start.bat).
+#
 # Render Dashboard -> New -> Blueprint -> shu repo'ni tanlang.
 # `sync: false` bo'lgan qiymatlarni dashboard'da o'zingiz kiritasiz.
 services:
-  # --- Backend: Android/Windows mijozlar va userbot shu yerga murojaat qiladi ---
+  # --- BITTA xizmat: Telegram bot + userbot + agent shlyuzi ---
+  - type: web
+    name: yuna-cloud
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: master
+    buildCommand: pip install -r requirements-cloud.txt
+    startCommand: uvicorn server.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      # Windows tool'lari yo'q: vositalar laptop agent orqali bajariladi.
+      - key: AGENT_BRIDGE
+        value: "1"
+      # Bot va userbot shu bitta jarayonda polling qiladi.
+      - key: BOT_IN_CLOUD
+        value: "1"
+      - key: USERBOT_IN_CLOUD
+        value: "1"
+      # Muhim: cloud_mode=0 -> to'liq orchestrator (tool'lar agentga ketadi).
+      - key: YUNA_CLOUD_MODE
+        value: "0"
+      - key: YUNA_ACTIVE_PROVIDER
+        value: openrouter
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # --- Telegram ---
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: OWNER_ID
+        sync: false
+      - key: ALLOWED_USER_IDS
+        sync: false
+      - key: BACKEND_API_KEY
+        sync: false
+      # --- Laptop agent (agent .env'ida ham AYNAN shu qiymatlar) ---
+      - key: AGENT_TOKEN
+        sync: false
+      - key: AGENT_SECRET
+        sync: false
+      # --- Telethon (my.telegram.org) ---
+      - key: TG_API_ID
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      - key: SESSION_ENCRYPTION_KEY
+        sync: false
+      # --- Sessiyani Supabase'da saqlash ---
+      - key: USERBOT_REMOTE_STORE
+        value: "1"
+      - key: SUPABASE_URL
+        value: https://ynuthroleooveuwfstds.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: AE_OWNER_UID
+        value: 8450c0c1-2f8b-4b1e-9c7a-3d1f6a2b8e04
+      - key: USERBOT_ENABLED
+        value: "1"
+      - key: USERBOT_PAUSE_MINUTES
+        value: "15"
+
+  # --- ESKI (yuna-cloud ishga tushgach o'chiriladi) ---
+  # Backend: Android/Windows mijozlar va userbot shu yerga murojaat qiladi.
   - type: web
     name: yuna-backend
     runtime: python
@@ -37,7 +113,7 @@ services:
       - key: BACKEND_DEFAULT_USER_ID
         sync: false
 
-  # --- Userbot: Telegram polling + lease orqali lokal bot bilan navbat ---
+  # --- ESKI: userbot: Telegram polling + lease orqali lokal bot bilan navbat ---
   - type: web
     name: yuna-userbot
     runtime: python

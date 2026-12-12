@@ -59,7 +59,7 @@ def chat(user_id: int, text: str, origin: str = "api") -> dict:
             "needs_confirmation": None,
             "files": [],
         }
-    if config.cloud_mode:
+    if config.cloud_mode and not config.agent_bridge:
         return _cloud_chat(user_id, text, origin)
 
     from core.orchestrator import process_message
@@ -368,7 +368,7 @@ def openai_chat(
     if not text and not any(m.get("role") == "user" for m in normalized):
         return {"text": "Xabar bo'sh.", "tool_calls": [], "model": model, "source": "local"}
 
-    if config.cloud_mode:
+    if config.cloud_mode and not config.agent_bridge:
         try:
             return _cloud_openai_completion(normalized, text, tools, model, user_id=user_id)
         except Exception as exc:  # noqa: BLE001
@@ -392,7 +392,7 @@ def openai_chat(
 
 
 def confirm(user_id: int, confirmation_id: str, approved: bool) -> str:
-    if config.cloud_mode:
+    if config.cloud_mode and not config.agent_bridge:
         return "Cloud rejimda tasdiqlanadigan amallar mavjud emas."
     from core.orchestrator import confirm_action
 

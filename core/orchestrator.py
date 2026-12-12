@@ -17,7 +17,10 @@ from concurrent.futures import TimeoutError as _FutureTimeout
 from dataclasses import dataclass, field
 from core.config import config
 from core.rules import YUNA_RULES
-from core.tools_registry import TOOLS_SCHEMA, FILE_SEND_TOOLS, execute_tool
+# Sxema Windows kutubxonasiz yuklanadi; bajarish `tool_bridge` orqali
+# (lokal registry yoki laptop agent).
+from core.tools_schema import TOOLS_SCHEMA, FILE_SEND_TOOLS
+from core.tool_bridge import execute as execute_tool
 from core import local_responses
 from core import response_controller
 from core import safety

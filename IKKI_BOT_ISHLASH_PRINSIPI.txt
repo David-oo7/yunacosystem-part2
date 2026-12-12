@@ -1,0 +1,318 @@
+================================================================================
+ YUNA — IKKI BOTNING ISHLASH PRINSIPI
+ (kod asosida yozilgan tushuntirish)
+================================================================================
+
+Yangilangan sana: 2026-12-12
+Til: Python 3.12
+Tegishli fayllar: main.py, bot/telegram_handler.py, bot/userbot_menu.py,
+                  userbot/worker.py, userbot/manager.py, userbot/logic.py,
+                  userbot/rules.py, core/render_lease.py, render.yaml
+
+
+--------------------------------------------------------------------------------
+1. QISQA MOHIYAT: IKKI BOT, BITTA TOKEN
+--------------------------------------------------------------------------------
+
+  Loyihada ikkita alohida bot dasturi bor:
+
+  1) LOKAL BOT (hub)        — sizning Windows kompyuteringizda ishlaydi.
+                              Kompyuterni boshqaradi (47 ta vosita), qulfni
+                              ochadi/yopadi, fayl, kamera, musiqa, quvvat.
+
+  2) USERBOT (worker)       — Render bulutida (Linux) ishlaydi.
+                              Sizning Telegram akkauntingiz nomidan odamlarga
+                              javob beradi va muhim xabarlarni sizga yetkazadi.
+
+  Ikkisi ham AYNAN BITTA Telegram bot tokenidan foydalanadi
+  (TELEGRAM_BOT_TOKEN). Telegram esa bitta tokenga bir vaqtda faqat BITTA
+  tinglovchini (polling) ruxsat beradi. Ikki joyda birga yoqilsa Telegram
+  «Conflict: terminated by other getUpdates request» xatosini beradi.
+  Shu muammoni hal qilish uchun «lease» (ijara) tizimi qilingan — 4-bo'lim.
+
+  Muhim: userbot local botning bir qismi emas. U alohida jarayon, chunki
+  lokal bot Windows'ga xos kutubxonalarni (mss, cv2, pycaw) import qiladi
+  va ular Linux serverda ko'tarilmaydi.
+
+
+--------------------------------------------------------------------------------
+2. LOKAL BOT — QANDAY ISHLAYDI
+--------------------------------------------------------------------------------
+
+  Ishga tushirish:  python main.py     (rol: YUNA_ROLE=hub, standart)
+
+  2.1 Ishga tushish tartibi (main.py -> _run_hub)
+
+    1) Konfiguratsiya tekshiriladi: TELEGRAM_BOT_TOKEN, AI kaliti,
+       ALLOWED_USER_IDS. Birontasi bo'sh bo'lsa bot darhol to'xtaydi va
+       sabab memory/bot.log'ga yoziladi.
+    2) `memory/.bot.lock` olinadi. Ikkinchi nusxa ishga tushmaydi —
+       bu ham Telegram «Conflict» xatosidan himoya.
+    3) `core/render_lease.start()` chaqiriladi: Render'dagi botga
+       «kutib tur» buyrug'i yuboriladi va 6 soniya kutuladi.
+    4) `bot/telegram_handler.py` -> build_app() quriladi:
+         - baza jadvallari tayyorlanadi (memory + userbot bazasi);
+         - buyruqlar, tugmalar, fayl brauzeri, rasm tahlili, userbot
+           menyusi ro'yxatga olinadi;
+         - oxirida umumiy matn/ovoz/hujjat ishlovchisi ulanadi.
+    5) `app.run_polling()` — Telegram'dan xabarlar olinadi.
+    6) Bot to'xtaganda `render_lease.stop()` lease'ni bo'shatadi va
+       Render'dagi bot o'z ishini qayta boshlaydi.
+
+  2.2 Xabar qanday bajariladi
+
+    Telegram -> lokal bot -> filtr -> AI -> vosita -> javob.
+
+    - Matn keladi.
+    - Avval lokal niyatlar tekshiriladi (salom, vaqt, batareya, oddiy
+      kalkulyator kabi tayyor javoblar).
+    - Keyin LLM (OpenRouter yoki Groq) vositalarni chaqiradi.
+      Bitta xabarda ko'pi bilan 6 ta vosita sikli, har biriga 90 soniya limit.
+    - Vosita Windows'da bajariladi, natija modelga qaytadi, model yakuniy
+      javob yozadi.
+    - Xavfli amallar (o'chirish, shutdown, terminal buyrug'i) oldin
+      tasdiq tugmasini so'raydi.
+    - Og'ir ishlar `asyncio.to_thread` ichida bajariladi — shu sababli
+      kamera oqimi va boshqa xabarlar bloklanmaydi.
+
+  2.3 Kim ishlata oladi
+
+    Faqat ALLOWED_USER_IDS ro'yxatidagi odamlar. Begona odam vositalarni
+    ishlata olmaydi va «Bu bot faqat egasiga xizmat qiladi» javobini oladi.
+
+  2.4 Qulf bilan aloqa (loyiha qulfi)
+
+    Bot qulfni to'g'ridan-to'g'ri Windows'dan emas, loyihadagi qulf
+    oynasidan (companion_desktop) boshqaradi. Aloqa fayl orqali boradi:
+
+      companion_desktop/.lock_request    — qulflash so'rovi
+      companion_desktop/.unlock_request  — ochish so'rovi
+      companion_desktop/.companion_alive — kompanion tirikligi belgisi
+
+    - So'rov HMAC bilan imzolanadi va 90 soniya ichida bajarilishi kerak.
+    - Kompanion har 2 soniyada so'rovni, har 5 soniyada belgini yangilaydi.
+    - Bot avval kompanion tirikmi, deb tekshiradi. O'lik bo'lsa
+      «qulf yoqildi» demaydi, aniq xabar beradi.
+    - Qulfni ochish uchun loyihadagi parol (COMPANION_PASSCODE) so'raladi;
+      parol botda o'zgartiriladi (/passcode).
+    - «Win qulfi» tugmasi alohida: u Windows'ning o'z qulfini (Win+L)
+      yoqadi va oldin tasdiq so'raydi.
+
+  2.5 Userbot bilan aloqasi
+
+    Lokal botda ham /userbot menyusi bor (bot/userbot_menu.py). Agar bazada
+    ulangan akkaunt bo'lsa, bot ishga tushganda Telethon userbotni o'zi
+    ko'taradi (`_start_userbot`). Ya'ni userbot lokal rejimda ham ishlashi
+    mumkin — lekin u holda Render'dagi worker userbotni ko'tarmasligi kerak,
+    aks holda bitta akkauntga ikki sessiya ulanadi.
+
+
+--------------------------------------------------------------------------------
+3. USERBOT (RENDER) — QANDAY ISHLAYDI
+--------------------------------------------------------------------------------
+
+  Ishga tushirish:  python -m userbot.worker
+  Render Blueprint'dagi xizmat nomi: yuna-userbot
+  Manzil: https://yuna-userbot.onrender.com
+
+  3.1 Worker nima qiladi
+
+    1) Kichik HTTP server ochadi (PORT, standart 10000):
+         GET  /health      — holat (Render health check, UptimeRobot)
+         POST /control/pause   — lokal bot uchun «kutib tur» buyrug'i
+         POST /control/resume  — «ishlashni davom ettir»
+       Boshqaruv so'rovlari X-API-Key (BACKEND_API_KEY) bilan himoyalangan.
+       /health javobi: status, worker, userbot, running, bot_paused,
+       uptime_seconds. Hech qanday maxfiy qiymat chiqmaydi.
+
+    2) Bot menyusini ishga tushiradi (python-telegram-bot):
+         /start, /help, /userbot va ub_* tugmalari.
+       Bu menyu faqat OWNER_ID uchun ishlaydi.
+
+    3) Supabase'dan sessiyani tiklaydi (USERBOT_REMOTE_STORE=1).
+       Render fayl tizimi vaqtinchalik, shuning uchun Telethon sessiyasi
+       bulutda saqlanadi. Kalit SESSION_ENCRYPTION_KEY bilan shifrlanadi.
+
+    4) Telethon akkauntni ulaydi va kelgan xabarlarni kuzatadi.
+
+    5) O'z-o'zini keep-alive qiladi: Render bepul rejimda 15 daqiqa trafik
+       bo'lmasa jarayonni uxlatadi. Worker har 600 soniyada o'zining
+       /health manzilini chaqiradi. Xuddi shu narsa backend uchun ham
+       qilinadi (YUNA_BACKEND_URL + /health) — AI javoblari kechikmasin.
+
+  3.2 Akkaunt ulash oqimi (faqat egasi)
+
+    👤 Userbot -> «Akkaunt ulash» -> telefon raqami -> Telegram kodi ->
+    (kerak bo'lsa 2 bosqichli parol) -> sessiya bazaga yoziladi -> userbot
+    darhol ishga tushadi.
+
+    - Kod «1-2-3-4-5» ko'rinishida ham qabul qilinadi.
+    - Telefon, kod va parol yozilgan xabar o'qilgach darhol o'chiriladi.
+    - Ulash oqimi 5 daqiqada avtomatik bekor bo'ladi.
+    - «Uzish» tugmasi Telegram tomonida ham log_out qiladi va sessiyani
+      bazadan o'chiradi.
+
+  3.3 Kelgan xabarga javob zanjiri
+
+    Xabar -> filtr -> AI -> tabiiy kechikish -> yuborish -> hisobot.
+
+    a) Filtr (userbot/logic.py: should_reply). Javob berilmaydi, agar:
+         - javoblar o'chirilgan bo'lsa;
+         - xabar o'zingizdan yoki botdan kelgan bo'lsa;
+         - «faqat private» yoqilgan bo'lsa-yu, chat guruh bo'lsa;
+         - chat qora ro'yxatda bo'lsa yoki oq ro'yxat yoqilgan-u, chat
+           unda bo'lmasa;
+         - shu chatda pauza vaqti tugamagan bo'lsa.
+       Faqat matnli xabarlar; «/» bilan boshlanadigan buyruqlar tashlanadi.
+
+    b) Maxfiylik filtri (scrub_secrets). AI'ga yuborishdan oldin matndan
+       API kalit, token, «parol: ...», karta raqami olib tashlanadi.
+
+    c) AI javobi. Tizim prompti — userbot/rules.py (Yuna qoidalari:
+       o'zini Doston deb ko'rsatmaydi, 1-3 jumla, suhbatdosh tilida javob,
+       bir xil gapni takrorlamaydi, parol/kod bermaydi). So'nggi suhbat
+       tarixi ham yuboriladi.
+       Provayder: YUNA_ACTIVE_PROVIDER=yuna_backend — ya'ni javobni
+       yuna-backend xizmati hisoblaydi (BACKEND_API_KEY bilan).
+       Javob kelmasa odam jim qolmaydi: «Hozir javob bera olmayapman,
+       Dostonga yetkazaman.» yuboriladi.
+
+    d) Yuborish. Javob 4096 belgidan oshsa 2 bo'lakka bo'linadi.
+       Yozayotganlik belgisi (typing) ko'rsatiladi va 1-4 soniya tabiiy
+       kechikish qo'shiladi. Birinchi javobda qisqa tanishtiruv qo'shiladi.
+       Xabar o'qilgan deb belgilanadi.
+
+    e) Hisobot. Agar xabar muhim bo'lsa (o'ziga zarar, tahdid, firibgarlik,
+       pul, uchrashuv, shoshilinch) yoki AI javob bera olmagan bo'lsa,
+       egasiga alohida xabar yuboriladi: kim yozdi, nima dedi, Yuna nima
+       javob berdi. Bir chat uchun bir xil sabab 10 daqiqada bir martadan
+       ko'p yuborilmaydi.
+
+  3.4 Kuzatuv
+
+    Har 30 soniyada ulanish tekshiriladi. Uzilsa qayta ulanadi.
+    3 urinishdan keyin ham ulanmasa egasiga ogohlantirish yuboriladi.
+
+
+--------------------------------------------------------------------------------
+4. IKKI BOT QANDAY NAVBATLASHADI (LEASE)
+--------------------------------------------------------------------------------
+
+  Muammo: bitta token — bitta polling. Yechim: lokal bot ustun turadi.
+
+  1) Lokal bot ishga tushganda Render worker'ga yuboradi:
+       POST /control/pause  {"ttl_seconds": 120}
+  2) Worker polling'ni to'xtatadi va navbatni tozalaydi
+     (drop_pending_updates), keyin har 5 soniyada holatni tekshiradi.
+  3) Lokal bot har 30 soniyada lease'ni qayta uzaytiradi.
+  4) Lokal bot yopilsa yoki yiqilsa heartbeat to'xtaydi. 120 soniyadan keyin
+     lease o'zi tugaydi va worker polling'ni qayta boshlaydi.
+  5) Lokal bot to'g'ri yopilsa `render_lease.stop()` darhol
+     POST /control/resume yuboradi — kutish shart emas.
+
+  Sozlash (lokal .env):
+      RENDER_BOT_URL=https://yuna-userbot.onrender.com
+      BACKEND_API_KEY=<worker bilan bir xil kalit>
+
+  Kalit yoki URL bo'sh bo'lsa lease o'chadi (xavfsiz rejim): lokal bot
+  ishlaydi, lekin Render botni to'xtatmaydi. Bunday holatda ikkalasini birga
+  yoqmaslik kerak — aks holda «Conflict» chiqadi.
+
+  Amaliy qoida:
+      Kompyuterda bot ishlayapti  -> Render bot kutadi (bot_paused: true)
+      Kompyuter yopilgan          -> Render bot ishlaydi
+
+
+--------------------------------------------------------------------------------
+5. UMUMIY CHIZMA (matn ko'rinishida)
+--------------------------------------------------------------------------------
+
+  SIZ (Telegram)
+      |
+      +---- shaxsiy chat: botga buyruq/tugma ----> LOKAL BOT (Windows)
+      |                                            |-- AI + 47 ta vosita
+      |                                            |-- loyiha qulfi (fayl orqali)
+      |                                            '-- /userbot menyusi
+      |
+      '---- boshqa odamlar sizga yozadi ---------> SIZNING AKKOUNT (Telethon)
+                                                   |  (Render userbot)
+                                                   |-- filtr + qoidalar
+                                                   |-- AI: yuna-backend
+                                                   '-- muhim xabar -> sizga
+
+  yuna-backend (Render): LLM javoblarini hisoblaydi. Userbot va Android/
+  Windows mijozlar shu yerga murojaat qiladi.
+
+
+--------------------------------------------------------------------------------
+6. MUHIM FAYLLAR
+--------------------------------------------------------------------------------
+
+  main.py                     Ishga tushirish nuqtasi, rol tanlovi
+  bot/telegram_handler.py     Lokal bot: buyruqlar, tugmalar, vositalar, qulf
+  bot/userbot_menu.py         /userbot menyusi (ikkala botda ham bir xil)
+  userbot/worker.py           Render worker: health, lease, menyu, start
+  userbot/manager.py          Telethon: ulash, sessiya, javob yuborish
+  userbot/logic.py            Filtr, matn tozalash, javobni bo'lish
+  userbot/rules.py            Yuna qoidalari, muhim xabar naqshlari
+  userbot/store.py            Akkaunt, sozlama, qoida, tarix (baza)
+  userbot/remote_store.py     Sessiyani Supabase'da saqlash
+  core/render_lease.py        Lokal bot -> Render «kutib tur» signali
+  core/lock_request.py        Loyiha qulfi so'rovlari va parol
+  render.yaml                 Ikki Render xizmatining sozlamasi
+
+
+--------------------------------------------------------------------------------
+7. MUHIM MUHIT O'ZGARUVCHILARI
+--------------------------------------------------------------------------------
+
+  Lokal bot (.env):
+    TELEGRAM_BOT_TOKEN      bot tokeni (Render bilan bir xil)
+    ALLOWED_USER_IDS        botdan foydalana oladigan odamlar
+    OWNER_ID                userbot egasi
+    OPENROUTER_API_KEY / GROQ_API_KEY   AI kaliti
+    COMPANION_PASSCODE      loyiha qulfi paroli
+    RENDER_BOT_URL          lease manzili
+    BACKEND_API_KEY         lease va backend uchun kalit
+
+  Render — yuna-userbot:
+    TELEGRAM_BOT_TOKEN      bir xil token
+    OWNER_ID, ALLOWED_USER_IDS
+    TG_API_ID, TG_API_HASH  Telethon (my.telegram.org)
+    SESSION_ENCRYPTION_KEY  sessiya shifrlash kaliti (o'zgarmasin)
+    YUNA_ACTIVE_PROVIDER=yuna_backend
+    YUNA_BACKEND_URL=https://yuna-backend-suc3.onrender.com
+    BACKEND_API_KEY         backend bilan bir xil
+    USERBOT_REMOTE_STORE=1, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+    USERBOT_PAUSE_MINUTES, USERBOT_ENABLED
+
+  Render — yuna-backend:
+    YUNA_ACTIVE_PROVIDER=openrouter, OPENROUTER_API_KEY
+    BACKEND_API_KEY, ALLOWED_USER_IDS, BACKEND_DEFAULT_USER_ID
+    YUNA_CLOUD_MODE=1
+
+
+--------------------------------------------------------------------------------
+8. NIMA BUZILSA, NIMA KO'RINADI
+--------------------------------------------------------------------------------
+
+  Bot javob bermayapti
+    -> memory/bot.log, «BOT YIQILDI» yoki «Conflict» qatorini qidiring.
+    -> Ikki joyda polling bo'lsa: bittasini to'xtating.
+
+  Userbot javob bermayapti
+    -> /health javobida userbot va running ni ko'ring.
+    -> bot_paused: true bo'lsa lokal bot lease ushlab turibdi.
+    -> Render logida «AI javobi olinmadi» bo'lsa backend kaliti yoki
+       balans (402) muammosi.
+
+  Qulf chiqmayapti
+    -> Kompanion ishlayaptimi (.companion_alive yangilanyaptimi).
+    -> Bot «kompanion ishlamayapti» desa, companion_desktop'ni qayta
+       ishga tushiring.
+
+  Kod/parol chatda qolib ketdi
+    -> Ulash oqimida xabar o'qilgach avtomatik o'chiriladi. Qolsa qo'lda
+       o'chiring va parolni almashtiring.
+
+================================================================================

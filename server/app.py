@@ -177,17 +177,28 @@ async def lifespan(app: FastAPI):
         logger.exception("Ma'lumotlar bazasini tayyorlab bo'lmadi")
 
     bot_runner = None
-    if not config.cloud_mode:
-        # Telegram bot — server bilan birga.
+    if config.bot_in_process:
+        # Telegram bot — server bilan birga (cloud'da BOT_IN_CLOUD=1 bilan).
         from server.bot_runner import BotRunner
 
         bot_runner = BotRunner()
         await bot_runner.start()
 
+    # Cloud rejim: vositalar laptop agent orqali bajariladi (agent ulanmasa
+    # "Kompyuter oflayn" javobi qaytadi).
+    hub = getattr(app.state, "agent_hub", None)
+    if hub is not None and config.agent_bridge:
+        from core import tool_bridge
+
+        tool_bridge.set_remote(hub.call_sync)
+
     app.state.bot_runner = bot_runner
     try:
         yield
     finally:
+        from core import tool_bridge
+
+        tool_bridge.set_remote(None)
         if bot_runner is not None:
             await bot_runner.stop()
 
@@ -199,6 +210,16 @@ def create_app() -> FastAPI:
         version="1.0.0",
         lifespan=lifespan,
     )
+    # Agent shlyuzi: token bo'lmasa o'chirilgan (xavfsiz sukut).
+    if config.agent_token:
+        from cloud.agent_hub import AgentHub
+
+        application.state.agent_hub = AgentHub(
+            config.agent_secret, tool_timeout=config.agent_tool_timeout
+        )
+    else:
+        application.state.agent_hub = None
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -228,6 +249,10 @@ def create_app() -> FastAPI:
             "running": False,
             "mode": "webhook" if config.cloud_mode and config.telegram_token else "off",
         }
+        hub = getattr(request.app.state, "agent_hub", None)
+        if hub is not None:
+            payload["agent"] = hub.status()
+            payload["agent_bridge"] = config.agent_bridge
         return payload
 
     @application.post(
@@ -382,6 +407,24 @@ def create_app() -> FastAPI:
         from server import cloud_telegram
 
         return cloud_telegram.handle_update(payload)
+
+    @application.websocket("/agent/ws")
+    async def agent_socket(websocket: WebSocket):
+        """Laptop agent ulanishi. Token bilan himoyalangan, bitta agent."""
+        hub = getattr(application.state, "agent_hub", None)
+        expected = config.agent_token
+        supplied = (
+            websocket.query_params.get("token")
+            or websocket.headers.get("x-agent-token")
+            or ""
+        )
+        if hub is None or not expected:
+            await websocket.close(code=1011, reason="agent sozlanmagan")
+            return
+        if not supplied or not hmac.compare_digest(supplied, expected):
+            await websocket.close(code=1008, reason="token noto'g'ri")
+            return
+        await hub.handle(websocket)
 
     @application.websocket("/ws/chat")
     async def websocket_chat(websocket: WebSocket):

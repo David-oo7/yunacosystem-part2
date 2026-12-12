@@ -124,12 +124,16 @@ def _run_hub():
     print(f"Hub ishga tushdi. Model: {model_label} | Qurilma: {config.device_name} ({config.device_id})")
 
     # Bitta token - bitta poller: Render'dagi bot lokal bot ishlaguncha kutadi.
-    render_lease.start()
+    # Yangi tuzilmada bot faqat cloud'da ishlaydi -> BOT_LEASE_ENABLED=0.
+    lease_on = config.bot_lease_enabled
+    if lease_on:
+        render_lease.start()
     try:
         app = build_app()
         app.run_polling()
     finally:
-        render_lease.stop()
+        if lease_on:
+            render_lease.stop()
 
 
 def main():

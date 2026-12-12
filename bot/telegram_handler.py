@@ -27,8 +27,27 @@ from telegram.ext import (
 
 from core.config import config
 from core import orchestrator, safety, lock_request
-from core.tools_registry import execute_tool
-from tools import screenshot_ops, camera_ops, voice_ops, music_ops
+# Vositalar: lokal registry YOKI laptop agent (cloud). Windows tool modullari
+# faqat kerak bo'lganda yuklanadi - shu tufayli bu fayl Linux'da ham ochiladi.
+from core.tool_bridge import execute as execute_tool
+
+
+def _tool_module(name: str):
+    """Windows tool modulini kech yuklaydi (cloud'da bunday modul yo'q)."""
+    from importlib import import_module
+
+    return import_module(f"tools.{name}")
+
+
+def _local_only_message(action: str, exc: Exception) -> str:
+    """Cloud rejimda kompyuterga bog'liq amal bajarilmasa - tushunarli javob."""
+    if isinstance(exc, ImportError) and config.agent_bridge:
+        return (
+            f"⚠️ «{action}» kompyuterda bajariladi va faylni Telegram'ga yuboradi. "
+            "Bot hozir cloud'da ishlayapti, shuning uchun bu tugma ishlamaydi.\n"
+            "AI orqali so'rang yoki botni kompyuterda ishga tushiring."
+        )
+    return f"⚠️ {action} bajarilmadi: {exc}"
 from memory import db as memory_db
 from bot import file_browser, image_explainer, sleep_plan, userbot_menu
 from userbot import manager as userbot_manager, store as userbot_store
@@ -256,8 +275,15 @@ async def screenshot_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not _allowed(update.effective_user.id):
         return
     await update.message.reply_text("📸 Skrinshot olinmoqda...")
-    path = screenshot_ops.capture_screenshot()
-    await update.message.reply_photo(photo=open(path, "rb"), reply_markup=MAIN_KEYBOARD)
+    try:
+        path = _tool_module("screenshot_ops").capture_screenshot()
+        await update.message.reply_photo(
+            photo=open(path, "rb"), reply_markup=MAIN_KEYBOARD
+        )
+    except Exception as exc:  # noqa: BLE001 - cloud/nosozlik: bot yiqilmasin
+        await update.message.reply_text(
+            _local_only_message("Skrinshot", exc), reply_markup=MAIN_KEYBOARD
+        )
 
 
 async def analyze_screen_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -407,6 +433,7 @@ async def _send_camera_video(query, duration: int):
     """Kameradan `duration` soniyalik video yozadi va Telegram'ga yuboradi."""
     await query.message.reply_text(f"🎥 Kameradan {duration} soniyalik video yozilmoqda...")
     try:
+        camera_ops = _tool_module("camera_ops")
         path = await asyncio.to_thread(camera_ops.record_camera_video, duration)
         with open(path, "rb") as f:
             await query.message.reply_video(
@@ -753,7 +780,7 @@ async def _handle_music_pending(update: Update, context, kind: str, text: str) -
             context, user_id,
             {"action": "search", "query": stripped, "source": "youtube"},
         )
-        items = music_ops.results_for(user_id)
+        items = _tool_module("music_ops").results_for(user_id)
         await _send_text(
             update.message, result,
             reply_markup=_music_results_keyboard(items) if items else _music_keyboard(),
@@ -775,7 +802,7 @@ async def _handle_music_pending(update: Update, context, kind: str, text: str) -
         result = await _music_run(
             context, user_id, {"action": "library_list", "query": stripped}
         )
-        files = music_ops.library_files(stripped)
+        files = _tool_module("music_ops").library_files(stripped)
         await _send_text(
             update.message, result,
             reply_markup=_music_library_keyboard(files) if files else _music_keyboard(),
@@ -843,7 +870,7 @@ async def _handle_music_callback(update: Update, context, query, data: str):
         context.user_data[_PENDING_MUSIC_KEY] = "lib"
         await _send_text(
             query.message, result,
-            reply_markup=_music_library_keyboard(music_ops.library_files()),
+            reply_markup=_music_library_keyboard(_tool_module("music_ops").library_files()),
             parse_mode=None,
         )
         return
@@ -940,6 +967,7 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _keep_typing(update.effective_chat.id, context, stop)
     )
     try:
+        voice_ops = _tool_module("voice_ops")
         text = await asyncio.to_thread(voice_ops.transcribe, str(path))
     finally:
         stop.set()
