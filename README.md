@@ -32,7 +32,7 @@ pip install -r requirements.txt
 ```
 
 Faqat ish stoli kampanioni (`companion_desktop/companion.py` — yon dastur,
-kamera/yuz/ovoz qulfi) ishlatmoqchi bo'lsangiz, qo'shimcha ravishda:
+kamera/yuz qulfi) ishlatmoqchi bo'lsangiz, qo'shimcha ravishda:
 
 ```
 pip install -r requirements-desktop.txt

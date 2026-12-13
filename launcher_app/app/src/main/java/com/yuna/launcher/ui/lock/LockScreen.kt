@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
 /**
  * Qulf ekrani (mockup rasm 2): tepada soat, markazda "Yuz skanerlanmoqda"
  * punktyr halqasi, ostida PIN progress nuqtalari va raqamli klaviatura
- * (Ovoz / 0 / backspace). Yuz skani HAQIQIY: [faceAvailable] bo'lsa ekran
+ * (0 / backspace). Yuz skani HAQIQIY: [faceAvailable] bo'lsa ekran
  * ochilganda telefonning o'z yuz-ochish oynasi [onFaceScan] orqali chaqiriladi
  * (halqani bosib qayta urinish mumkin), muvaffaqiyatda [onUnlocked].
  * [verifyPin] kiritilgan PIN'ni tekshiradi - PIN zaxira yo'li.
@@ -53,7 +53,6 @@ import kotlinx.coroutines.delay
 fun LockScreen(
     verifyPin: (String) -> Boolean,
     onUnlocked: () -> Unit,
-    onVoice: () -> Unit,
     modifier: Modifier = Modifier,
     faceAvailable: Boolean = false,
     onFaceScan: (onResult: (Boolean) -> Unit) -> Unit = { it(false) },
@@ -187,11 +186,10 @@ fun LockScreen(
                         errorTick = 0
                     }
                 },
-                onVoice = onVoice,
             )
 
             Text(
-                text = "Yuz, ovoz yoki PIN bilan oching",
+                text = "Yuz yoki PIN bilan oching",
                 color = YunaTextDim,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(top = 26.dp, bottom = 8.dp),
@@ -200,12 +198,11 @@ fun LockScreen(
     }
 }
 
-/** 3x4 PIN klaviaturasi: 1-9, "Ovoz", 0, backspace. */
+/** 3x4 PIN klaviaturasi: 1-9, 0, backspace. */
 @Composable
 private fun Keypad(
     onDigit: (String) -> Unit,
     onBackspace: () -> Unit,
-    onVoice: () -> Unit,
 ) {
     val rows = listOf(
         listOf("1", "2", "3"),
@@ -225,9 +222,8 @@ private fun Keypad(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
         ) {
-            KeyButton(label = "Ovoz", onClick = onVoice, textSize = 15.sp)
             KeyButton(label = "0", onClick = { onDigit("0") })
             Box(
                 modifier = Modifier
@@ -253,7 +249,6 @@ private fun Keypad(
 private fun KeyButton(
     label: String,
     onClick: () -> Unit,
-    textSize: androidx.compose.ui.unit.TextUnit = 26.sp,
 ) {
     Box(
         modifier = Modifier
@@ -264,7 +259,7 @@ private fun KeyButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = YunaText, fontSize = textSize, fontWeight = FontWeight.Medium)
+        Text(label, color = YunaText, fontSize = 26.sp, fontWeight = FontWeight.Medium)
     }
 }
 

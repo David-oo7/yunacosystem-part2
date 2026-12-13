@@ -1,0 +1,354 @@
+================================================================================
+ YUNA (Aelira) — LOYIHANING TO'LIQ TAHLILI
+ Sana: 2026-12-12 · Repo: yunacosystem-part2 · Branch: master
+ Hujjat manbasi: kod, config, testlar va jonli server holati (o'qish asosida)
+================================================================================
+
+Bu hujjat loyihani uchinchi tomonga (boshqa AI yoki dasturchiga) tanishtirish
+uchun yozildi. Unda kod tuzilishi, ishlash oqimi, server holati, test natijalari
+va aniq kamchiliklar bor. Maxfiy kalitlar bu hujjatga KIRITILMAGAN.
+
+
+--------------------------------------------------------------------------------
+1. LOYIHA NIMA
+--------------------------------------------------------------------------------
+
+Yuna — Windows 11 noutbukni Telegram orqali masofadan boshqaradigan shaxsiy AI
+agent. Foydalanuvchi o'zbek yoki ingliz tilida yozadi, model vositalarni
+(tool) chaqiradi, vosita kompyuterda bajariladi va natija Telegram'ga qaytadi.
+
+Loyiha bitta repo'da to'rtta mahsulotni birlashtiradi:
+
+  1) Telegram agent      — 47 ta vosita: fayl, terminal, quvvat, ovoz, kamera,
+                           musiqa, xotira, brauzer, ekran.
+  2) Backend server      — FastAPI REST + WebSocket + Telegram bot (bitta jarayon).
+  3) Userbot             — shaxsiy Telegram akkaunti nomidan javob beradigan
+                           xizmat (Telethon), AI ishlamasa lokal javob beradi.
+  4) Desktop kompanion   — PySide6 animatsiyali yon dastur (yuz/ovoz qulfi).
+  5) Android launcher    — Kotlin/Gradle mobil klient (83 ta .kt fayl).
+
+Hajm (o'lchandi):
+  - Python: 124 fayl, 32 224 satr (GameBooster papkasi hisobga olinmagan).
+  - Android: 83 ta .kt fayl.
+  - Testlar: 25 fayl, 527 ta test o'tadi.
+  - Hujjatlar: README.md, DOCUMENTATION.md, 3 ta .txt qo'llanma.
+
+
+--------------------------------------------------------------------------------
+2. PAPKALAR VA VAZIFALARI
+--------------------------------------------------------------------------------
+
+  main.py            Kirish nuqtasi. Rol bo'yicha: hub (Telegram + lokal tool)
+                     yoki server (REST/WS + bot).
+  core/              Yadro (15 modul, ~4 000 satr):
+                       orchestrator.py     — agentic sikl (maks. 6 tool tur)
+                       tools_registry.py   — 47 sxema + 47 dispatch
+                       tools_schema.py     — sxemalar (858 satr)
+                       safety.py           — xavfli tool tasdiqi (600 s TTL)
+                       config.py           — config.yaml + .env birlashtirish
+                       tool_bridge.py      — tool lokalmi yoki laptop agentda?
+                       response_controller.py — javob uzunligi/bo'lishi
+                       local_responses.py  — LLM'siz tez javoblar
+                       text_normalize.py   — o'zbekcha matn normalizatsiyasi
+                       render_lease.py     — bitta poller qoidasi (lease)
+                       lock_request.py, singleton.py, logging_setup.py, rules.py
+  tools/             Bajaruvchi vositalar (24 modul): file_ops, file_search,
+                     terminal_ops, process_ops, app_control, window_ops,
+                     system_ops, power_ops (+ wake_task.ps1), screenshot_ops,
+                     ui_control, camera_ops, mic_ops, system_audio, audio_player,
+                     tts_ops, voice_ops, voiceprint_ops, face_ops, music_ops,
+                     web_search, browser_ops, cleanup_ops.
+  bot/               Telegram qatlami: telegram_handler.py (1 462 satr),
+                     userbot_menu.py (457), file_browser.py, image_explainer.py,
+                     sleep_plan.py.
+  providers/         LLM provayderlari (11 modul): openrouter, groq, gemini,
+                     yuna_backend (o'z backendiga klient), ai_router,
+                     model_router, model_registry, vision, factory, base.
+  memory/            Xotira: db.py (SQLite), cloud.py (Supabase),
+                     layered_memory.py (888 satr), local_cache.py.
+                     Ishlash fayllari: bot.log, agent.db, screenshots/, camera/,
+                     music_cache/, logs/.
+  userbot/           Userbot xizmati (16 modul, ~2 960 satr):
+                       manager.py      — akkaunt ulash, javob oqimi, hisobot
+                       worker.py       — Render web-service + /health
+                       store.py        — holat, snapshot, javobsiz xabarlar
+                       chat_state.py   — niyat, holat mashinasi (yangi)
+                       local_reply/    — AI ishlamasa lokal javob (yangi)
+                       local_replies/  — uz.json, ru.json, custom.json
+                       logic.py, rules.py, remote_store.py
+  server/            FastAPI: app.py (498), service.py (453), bot_runner.py,
+                     cloud_telegram.py (webhook), __main__.py.
+  cloud/             agent_hub.py — cloud tomonidagi WebSocket shlyuz
+                     (laptop agent bilan bitta ulanish, HMAC imzo).
+  laptop_agent/      Laptop tomoni: client.py, protocol.py (HMAC-SHA256,
+                     90 soniya muddat), __main__.py.
+  companion_desktop/ companion.py — 3 644 satrlik PySide6 yon dastur.
+  launcher_app/      Android (Kotlin): assistant, character, launcher, ui,
+                     voice, platform, data, di, domain.
+  migrations/        Supabase SQL: 001 kunlik/oylik xotira, 002 userbot,
+                     003 userbot snapshot.
+  scripts/           key_setup (GUI/CLI), build_exe, autostart, run/stop .bat,
+                     router_check.py.
+  tests/             25 fayl, 6 477 satr.
+  api/index.py       Vercel uchun kirish nuqtasi (server.app:app).
+
+
+--------------------------------------------------------------------------------
+3. ISHLASH OQIMI
+--------------------------------------------------------------------------------
+
+3.1 Telegram xabari (to'liq rejim, kompyuterda)
+  Foydalanuvchi -> bot/telegram_handler.py
+    -> core/orchestrator.py process_message()
+       1) lokal intent (core/local_responses.py): salom, vaqt, batareya,
+          kalkulyator — LLM'siz, 10-50 ms.
+       2) LLM so'rovi (providers/), tool_calling sxemalari bilan.
+       3) Tool chaqiruvi -> core/safety.py tekshiruvi.
+          Xavfli bo'lsa: ✅/❌ inline tasdiq (600 s), keyin davom.
+       4) core/tool_bridge.execute():
+          - lokal: core/tools_registry.execute_tool()
+          - masofaviy (AGENT_BRIDGE=1): cloud/agent_hub -> laptop_agent.
+       5) Natija modelga qaytadi, sikl maks. 6 marta takrorlanadi.
+       6) Yakuniy javob bo'laklarga bo'linib Telegram'ga yuboriladi.
+
+3.2 Cloud + laptop (yangi reja)
+  Render: server.app (FastAPI) — bot polling, REST/WS, agent shlyuzi.
+  Laptop: laptop_agent — WebSocket orqali ulanadi, Windows tool'larini bajaradi.
+  Har so'rov HMAC-SHA256 bilan imzolanadi va 90 soniyada eskiradi.
+
+3.3 Userbot
+  Shaxsiy akkaunt (Telethon) alohida daemon thread va o'z event loop'ida.
+  Har kiruvchi xabar:
+    1) chat_state.detect_owner_intent() — shoshilinch xabar (AI'siz).
+       Shoshilinch bo'lsa: egasiga darhol ogohlantirish + "kutish" holati.
+    2) AI javobi (20 s timeout, 1 qayta urinish).
+    3) AI ishlamasa: lokal javob banki (uz/ru/custom + difflib moslik).
+    4) Topilmasa: "ushlab turish" javobi; hisobga olinmasa "javobsiz" ro'yxati.
+  Holat bazada (Supabase yoki SQLite) saqlanadi — restartda yo'qolmaydi.
+  Circuit breaker: 3 marta xato -> lokal rejim, 60 soniyada AI qayta sinaladi.
+
+3.4 API (server/app.py)
+  GET  /                        — servis haqida
+  GET  /health                  — holat, bot, agent, AI rejimi
+  POST /api/v1/chat             — suhbat
+  POST /v1/chat/completions     — OpenAI-mos ko'prik (Android/Windows)
+  GET  /v1/models               — model ro'yxati ("yuna")
+  POST /api/v1/vision           — rasm tahlili
+  POST /api/v1/confirm          — xavfli amalni tasdiqlash
+  GET  /api/v1/history          — suhbat tarixi
+  GET/POST /api/v1/cron/memory-rollup — kunlik xotira yig'ish
+  GET  /api/v1/memory/daily     — kunlik xotira
+  WS   /ws/chat                 — real-time suhbat
+  Auth: X-API-Key yoki Bearer; ALLOWED_USER_IDS allowlist.
+
+
+--------------------------------------------------------------------------------
+4. KONFIGURATSIYA
+--------------------------------------------------------------------------------
+
+config.yaml (asosiy, maxfiy emas):
+  active_provider: yuna_backend            # yuna_backend | openrouter | groq
+  openrouter_model: nvidia/nemotron-3-ultra-550b-a55b:free
+  openrouter_router_enabled: true          # avtomatik model tanlash
+  openrouter_registry: 3 model (Nemotron, Particle 1, Gemma 4) + fallback
+  gemini_model: gemini-2.5-flash           # vision uchun
+  groq_model: whisper-large-v3             # ovoz -> matn
+  voice_reply_default: true
+  tts_voice: uz-UZ-MadinaNeural
+  dangerous_tools: 8 ta (delete_file, delete_folder, run_terminal_command,
+                   close_app, power_ops, kill_process, delete_memory,
+                   forget_all_memories)
+  max_tool_rounds: 6 · tool_timeout_seconds: 90 · llm_max_retries: 3
+  local_engine_enabled: true · local_cache_enabled: false
+  db_path: memory/agent.db
+
+.env (maxfiy, repoda YO'Q; nomlari):
+  TELEGRAM_BOT_TOKEN, OWNER_ID, ALLOWED_USER_IDS, BACKEND_API_KEY,
+  OPENROUTER_API_KEY / GEMINI_API_KEY / GROQ_API_KEY,
+  TG_API_ID, TG_API_HASH, SESSION_ENCRYPTION_KEY,
+  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, AE_OWNER_UID,
+  AGENT_TOKEN, AGENT_SECRET, AGENT_BRIDGE, BOT_IN_CLOUD, USERBOT_IN_CLOUD,
+  USERBOT_ENABLED, USERBOT_PAUSE_MINUTES,
+  USERBOT_LOCAL_FALLBACK, LOCAL_FALLBACK_AFTER_FAILS,
+  LOCAL_FALLBACK_PROBE_SECONDS, LOCAL_AI_TIMEOUT_SECONDS,
+  LOCAL_UNKNOWN_COOLDOWN_MIN, RENDER_BOT_URL, BOT_LEASE_ENABLED,
+  AELIRA_ROLE, YUNA_CLOUD_MODE, BOT_AUTOSTART,
+  COMPANION_PASSCODE, MUSIC_COOKIE_BROWSER.
+
+Rollar (AELIRA_ROLE):
+  hub    — Telegram bot + lokal tool'lar (bitta kompyuter).
+  server — REST/WS API + bot bitta jarayonda.
+
+
+--------------------------------------------------------------------------------
+5. CLOUD (RENDER) — JONLI HOLAT
+--------------------------------------------------------------------------------
+
+render.yaml blueprint 3 ta xizmatni e'lon qiladi:
+
+  yuna-cloud    srv-dceso37f3r2c73etkoh0   SUSPENDED (to'xtatilgan)
+                Maqsad: bot + userbot + API + agent shlyuzi bitta joyda.
+                requirements-cloud.txt, uvicorn server.app:app.
+
+  yuna-backend  srv-dcdg9gs9v7es73bk5430   ishlayapti
+                Eski backend: REST/WS + bot. YUNA_CLOUD_MODE=1.
+                https://yuna-backend-suc3.onrender.com
+
+  yuna-userbot  srv-dc8s3i29lscs739n67vg   ishlayapti (yangi deploy live)
+                python -m userbot.worker. YUNA_ACTIVE_PROVIDER=yuna_backend.
+                https://yuna-userbot.onrender.com
+
+Jonli /health (yuna-userbot, 2026-12-12):
+  {"status":"ok","worker":true,"userbot":"connected","running":true,
+   "bot_paused":true,"uptime_seconds":18,"reply_mode":"ai","ai_fail_count":0}
+  Izoh: bot_paused=true — kompyuterdagi bot lease ushlab turibdi, shuning uchun
+  cloud bot menyusi javob bermaydi.
+
+Auto-deploy: har uch xizmatda true (master branch'ga push -> build).
+Oxirgi commit: 20b3c60 "Userbot: Dostonga xabar holati va lokal zaxira
+javoblari" — 21 fayl, +1 493 satr.
+
+Vercel: api/index.py + pyproject.toml (entrypoint server.app:app) tayyor,
+lekin asosiy ish Render'da.
+
+
+--------------------------------------------------------------------------------
+6. MA'LUMOTLAR BAZASI
+--------------------------------------------------------------------------------
+
+Lokal: SQLite — memory/agent.db (db.py: jadvallar, xotira, suhbat tarixi).
+Cloud: Supabase (memory/cloud.py) — userbot sessiyasi va snapshot.
+Migratsiyalar:
+  001_daily_monthly_memory.sql — kunlik/oylik xotira yig'indisi.
+  002_userbot.sql             — userbot holati.
+  003_userbot_snapshot.sql    — sessiya va holat snapshoti.
+Xotira siyosati: har xabarga oxirgi 10 suhbat va ko'pi bilan 5 mos yozuv.
+API kalit, parol, karta raqamlari xotiraga yozilmaydi.
+
+
+--------------------------------------------------------------------------------
+7. XAVFSIZLIK MODELI
+--------------------------------------------------------------------------------
+
+  1) ALLOWED_USER_IDS allowlist — notanish odam faqat "bu bot egasiga xizmat
+     qiladi" javobini oladi; ro'yxat bo'sh bo'lsa bot hech kimga javob bermaydi.
+  2) dangerous_tools -> inline ✅/❌ tasdiq, TTL 600 s.
+  3) API kaliti: X-API-Key / Bearer; bo'sh bo'lsa API ochiq (faqat localhost).
+  4) Agent kanali: HMAC-SHA256 imzo + 90 s muddat + bitta ulanish.
+  5) Sessiya fayli Fernet bilan shifrlanadi (SESSION_ENCRYPTION_KEY).
+  6) Loglarda kalit yo'q; bot.log rotatsiya (~2 MB x 3).
+  7) Userbot javoblarida scrub_secrets — kalit/token matnga tushmaydi.
+
+Ma'lum zaifliklar (hujjatda ham yozilgan):
+  - run_terminal_command shell=True bilan xom buyruq bajaradi (allowlist yo'q).
+  - write_file yo'l cheklovisiz; PermissionError'da Desktop'ga yozadi.
+  - safety._pending xotirada — restartda tasdiqlar yo'qoladi.
+
+
+--------------------------------------------------------------------------------
+8. TESTLAR — O'LCHANGAN NATIJA
+--------------------------------------------------------------------------------
+
+Buyruq: python -m pytest tests -q
+Natija: 527 passed, 2 failed (48.8 s).
+
+Muvaffaqiyatsiz 2 ta test — tests/test_userbot_remote.py
+(test_save_and_restore_roundtrip, test_logout_clears_remote_snapshot).
+Sabab: Windows fayl qulfi (WinError 32) — test yakka holda ishlaganda
+5/5 o'tadi. Bu avvaldan bor muammo, kod xatosi emas; test teardown'i faylni
+qo'yib yubormaydi.
+
+Yangi testlar (shu hafta qo'shildi):
+  tests/test_userbot_chat_state.py — niyat, salomlashish, holat.
+  tests/test_local_reply.py        — lokal javob dvigateli va filtrlar.
+  tests/test_userbot_flow.py       — suhbat oqimi regressiyasi.
+
+Boshqa yirik to'plamlar: test_music_ops (1 100 satr), test_orchestrator,
+test_voice_lock, test_sleep_plan, test_ai_router, test_model_router,
+test_server, test_cloud_backend, test_render_lease.
+Barcha testlar tarmoqsiz ishlaydi (tashqi xizmatlar mock qilinadi).
+
+
+--------------------------------------------------------------------------------
+9. KUCHLI TOMONLAR
+--------------------------------------------------------------------------------
+
+  1) Aniq qatlamlar: kirish (bot/server) / yadro / vositalar / provayderlar.
+  2) Ko'p qavatli zaxira: DuckDuckGo -> Bing, yt-dlp -> HTML -> DDG,
+     MCI -> playsound -> startfile, AI -> lokal javoblar -> jim.
+  3) Bitta token — bitta poller qoidasi (lease) "Conflict: getUpdates" ni
+     oldini oladi.
+  4) Holat bazada saqlanadi, xotirada emas — Render restartga chidamli.
+  5) 527 test offline o'tadi; yangi funksiyalar test bilan qoplandi.
+  6) Hujjatlar va kod izohlari o'zbekcha, izchil.
+
+
+--------------------------------------------------------------------------------
+10. MUAMMOLAR VA XAVFLAR (aniq ro'yxat)
+--------------------------------------------------------------------------------
+
+  #  Muammo                                          Ta'sir / tavsiya
+  1  yuna-cloud suspended, ish yuna-backend +         Ikki eski xizmat
+     yuna-userbot'da qolyapti.                        ishlayapti; birlashtirish
+                                                      rejasi tugallanmagan.
+  2  Kompyuterda bot ishlab turibdi (lease), shuning  Cloud menyu javob
+     uchun cloud bot bot_paused=true.                 bermaydi. Kerak bo'lsa
+                                                      lokal botni to'xtatish.
+  3  Render'da watchdog/kuzatuv YO'Q. Reja                Xato bo'lsa hech kim
+     (Yuna_monitoring_va_ozini_tuzatish_rejasi) faqat     xabar olmaydi.
+     qog'ozda; cloud/watchdog.py yozilmagan.
+  4  Lokal javob rejimi jonli Telegram'da sinalmagan.  Faqat testlar bilan
+                                                      tekshirilgan.
+  5  tests/test_userbot_remote.py to'liq to'plamda     Windows fayl qulfi;
+     2 marta yiqiladi (yakka holda o'tadi).           teardown tuzatilsin.
+  6  test_music_ops 1 100 satr, companion.py 3 644    Katta fayllar; bo'lish
+     satr, telegram_handler 1 462 satr.               tavsiya etiladi.
+  7  run_terminal_command allowlist'siz (shell=True). Xavf: model xato buyruq
+                                                      bersa zarar.
+  8  Git'da commit qilinmagan o'zgarishlar bor:       Push qilinmagan ish
+     DOCUMENTATION.md, README.md, companion_desktop,  yo'qolish xavfi.
+     launcher_app, o'chirilgan .txt fayl.
+  9  GameBooster/ va .tmpcheck/ kuzatilmaydi (??).    Repo toza emas.
+ 10  .env faylida haqiqiy kalitlar; repo'ga          Kalit oshkor bo'lsa darhol
+     tushmasligi kerak (hozir gitignore'da).          almashtirish.
+ 11  local_cache o'chirilgan (local_cache_enabled:   Tezlik past, lekin xato
+     false) — ongli qaror.                           javob xavfi yo'q.
+ 12  Android ilova va companion hujjatda bor, lekin   Ulanish nuqtasi:
+     testlarda qoplanmagan.                          /api/v1/chat va /ws/chat.
+
+
+--------------------------------------------------------------------------------
+11. KEYINGI QADAMLAR (tavsiya tartibi)
+--------------------------------------------------------------------------------
+
+  1) Kuzatuv (watchdog)ni yozish: cloud/watchdog.py — /health + Render API,
+     restart limiti, log tozalash, egasiga Telegram xabari.
+  2) Tuzatuvchi agent: Freebuff yoki OpenCode CLI'dan birini chaqirish
+     (bittasi bo'lmasa ikkinchisi), faqat tasdiqdan keyin push.
+  3) yuna-userbot'ni yuna-cloud'ga birlashtirish va eski ikki xizmatni o'chirish.
+  4) test_userbot_remote teardown'ini tuzatish (temp faylni yopish).
+  5) Git'dagi eski o'zgarishlarni alohida commit qilish yoki qaytarish.
+  6) run_terminal_command uchun buyruq allowlist qo'shish.
+  7) Lokal javob rejimini haqiqiy Telegram suhbatida sinash.
+
+
+--------------------------------------------------------------------------------
+12. QISQA FAKT JADVALI
+--------------------------------------------------------------------------------
+
+  Nomi               Yuna / Aelira (Personal AI Agent)
+  Platforma          Windows 11 + Android + Telegram + Render (cloud)
+  Til                Python 3.12, Kotlin (Android), PowerShell (wake/autostart)
+  Python hajmi       124 fayl / 32 224 satr
+  Android hajmi      83 ta .kt fayl
+  Vositalar          47 ta (core/tools_registry.py)
+  Testlar            25 fayl / 527 o'tadi / 2 beqaror
+  LLM provayderlar   yuna_backend, OpenRouter, Groq, Gemini
+  Xotira             SQLite (lokal) + Supabase (cloud)
+  Deploy             Render (3 xizmat), Vercel (zaxira), autostart .bat
+  Oxirgi commit      20b3c60 (2026-12-12)
+  Xavfsizlik         allowlist + tasdiq (600 s) + HMAC agent + Fernet sessiya
+
+================================================================================
+ Hujjat oxiri. Maxfiy kalitlar ataylab kiritilmagan.
+================================================================================

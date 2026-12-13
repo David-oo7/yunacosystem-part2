@@ -1966,192 +1966,6 @@ class ReminderListDialog(QDialog):
         self._refresh()
 
 
-# ------------------------------------------------------ ovoz qulfiga yozilish
-class VoiceEnrollDialog(QDialog):
-    """Eganing ovozini ro'yxatga oladi: 3 ta qisqa namuna yozib, ularning
-    embedding'i `memory/voice_login/owner_spk.npy` ga saqlanadi va bo'saga
-    (VOICE_LOCK_THRESHOLD) avtomatik taklif qilinadi.
-
-    Matn ahamiyatga ega EMAS - ovozning bosmasi (tembri) tekshiriladi."""
-
-    SAMPLE_SECONDS = 4.5
-    PROMPTS = (
-        "Yuna, bugun nima ishlaymiz?",
-        "Men uyga qaytdim, qulfni och.",
-        "Ekranni yoqib, musiqa qo'yib ber.",
-    )
-    # Qo'shimcha yozilishda boshqa gaplar ishlatiladi - xilma-xil ohang
-    # namunalarni mustahkamlaydi.
-    PROMPTS_APPEND = (
-        "Yuna, boshqa hech kim kiravermasin.",
-        "Bu mening ovozim, ekranni ochib ber.",
-    )
-
-    def __init__(self, parent=None, append: bool = False):
-        super().__init__(parent)
-        self._append = bool(append)
-        self.prompts = self.PROMPTS_APPEND if self._append else self.PROMPTS
-        self.setObjectName("panel")
-        self.setStyleSheet(PANEL_CSS)
-        self.setWindowTitle(
-            "YUNA // OVOZ QULFIGA QO'SHIMCHA YOZILISH" if self._append
-            else "YUNA // OVOZ QULFIGA YOZILISH"
-        )
-        self.setMinimumWidth(460)
-        self._rec = None
-        self._paths = []
-        self._round = 0
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._stop_take)
-
-        lay = QVBoxLayout(self)
-        lay.setSpacing(12)
-        lay.setContentsMargins(20, 20, 20, 20)
-
-        self.info = QLabel()
-        self.info.setWordWrap(True)
-        lay.addWidget(self.info)
-
-        self.btn = QPushButton("●  YOZISHNI BOSHLASH")
-        self.btn.clicked.connect(self._toggle)
-        lay.addWidget(self.btn)
-
-        self.report = QLabel("")
-        self.report.setObjectName("hint")
-        self.report.setWordWrap(True)
-        lay.addWidget(self.report)
-
-        close = QPushButton("Yopish")
-        close.clicked.connect(self.reject)
-        row = QHBoxLayout()
-        row.addStretch(1)
-        row.addWidget(close)
-        lay.addLayout(row)
-
-        self._render()
-
-    # ---- yozib olish ----
-    def _render(self):
-        if self._round >= len(self.prompts):
-            self.info.setText("Namunalarni qayta yozish uchun 'Boshidan'ni bosing.")
-            return
-        head = ("Mavjud ro'yxatga QO'SHILADI (eski namunalar o'chirilmaydi).\n"
-                if self._append else "")
-        self.info.setText(
-            head +
-            f"{self._round + 1}/{len(self.prompts)} namuna — mikrofondan "
-            f"{self.SAMPLE_SECONDS:.0f} soniya davomida shu gapni ayting:\n"
-            f"    «{self.prompts[self._round]}»\n"
-            "Tabiiy ovozda, o'rtacha balandlikda gapiring (shovqin kam bo'lsin).")
-
-    def _toggle(self):
-        if self._rec is not None and self._rec.is_recording:
-            self._stop_take()
-            return
-        self._start_take()
-
-    def _start_take(self):
-        try:
-            from tools.mic_ops import MicRecorder
-        except Exception as exc:
-            self.report.setText(f"⚠ Mikrofon kutubxonasi yo'q: {exc}")
-            return
-        self._rec = MicRecorder()
-        try:
-            self._rec.start()
-        except Exception as exc:
-            self.report.setText(f"⚠ Mikrofonni ochib bo'lmadi: {exc}")
-            self._rec = None
-            return
-        self.btn.setText("■  TO'XTATISH")
-        self.report.setText("● Yozilmoqda...")
-        self._timer.start(int(self.SAMPLE_SECONDS * 1000))
-
-    def _stop_take(self):
-        if self._rec is None or not self._rec.is_recording:
-            return
-        self._timer.stop()
-        try:
-            path = self._rec.stop()
-        except Exception as exc:
-            path = ""
-            self.report.setText(f"⚠ Yozishda xato: {exc}")
-        if path:
-            self._paths.append(path)
-            self._round += 1
-            self.report.setText(f"✔ {self._round} namuna olindi.")
-        else:
-            self.report.setText("⚠ Bo'sh yozuv — qaytadan urinib ko'ring.")
-        self._rec = None
-        self.btn.setText("●  YOZISHNI BOSHLASH")
-        if self._round >= len(self.prompts):
-            self._finish_enroll()
-        else:
-            self._render()
-
-    def _restart(self):
-        for p in self._paths:
-            try:
-                os.remove(p)
-            except OSError:
-                pass
-        self._paths, self._round = [], 0
-        self.report.setText("")
-        self.btn.setText("●  YOZISHNI BOSHLASH")
-        self._render()
-
-    # ---- saqlash ----
-    def _finish_enroll(self):
-        try:
-            from tools import voiceprint_ops
-        except Exception as exc:
-            self.report.setText(f"⚠ voiceprint moduli yo'q: {exc}")
-            return
-        ok, n, detail, thr = voiceprint_ops.enroll_from_samples(
-            self._paths, append=self._append)
-        if not ok:
-            self.report.setText(f"✖ {detail}")
-            self._round = 0
-            self.btn.setText("●  QAYTA BOSHLASH")
-            self._render()
-            return
-        set_env_value("VOICE_LOCK_THRESHOLD", f"{thr:.3f}")
-        set_env_value("VOICE_LOCK_ENABLED", "1")
-        # Shu jarayon ham darhol yangi qiymatni ko'rsin (os.getenv orqali).
-        os.environ["VOICE_LOCK_THRESHOLD"] = f"{thr:.3f}"
-        os.environ["VOICE_LOCK_ENABLED"] = "1"
-        for p in self._paths:            # vaqtinchalik WAVlar kerak emas
-            try:
-                os.remove(p)
-            except OSError:
-                pass
-        self.report.setText("✔ " + detail + "\nEndi qulf ekrani ovozangizni kutadi.")
-        self.btn.setText(
-            "●  BOSHIDAN (eski namunalarni ham o'chirib qayta yozish)"
-            if self._append else "●  BOSHIDAN (qayta yozish)")
-        self.btn.clicked.disconnect()
-        self.btn.clicked.connect(self._restart_all)
-
-    def _restart_all(self):
-        self.btn.clicked.disconnect()
-        self.btn.clicked.connect(self._toggle)
-        # 'Boshidan' endi TO'LIQ yozilish: eski namunalar almashtiriladi
-        # (aks holda qator-qator qo'shib, ro'yxat to'lib qolardi).
-        self._append = False
-        self.prompts = self.PROMPTS
-        self.setWindowTitle("YUNA // OVOZ QULFIGA YOZILISH")
-        self._restart()
-
-    def closeEvent(self, e):
-        self._timer.stop()
-        if self._rec is not None and self._rec.is_recording:
-            try:
-                self._rec.stop()
-            except Exception:
-                pass
-        super().closeEvent(e)
-
-
 # ------------------------------------------------------------------- oyna
 
 
@@ -2543,11 +2357,6 @@ class Companion(QWidget):
 
     def open_wake_schedule(self):
         WakeScheduleDialog(self).exec()
-
-    def open_voice_enroll(self, append: bool = False):
-        """Qulfni ovoz bilan ochish uchun eganing ovozini yozib oladi.
-        append=True -> mavjud ro'yxatga qo'shimcha namuna yozadi."""
-        VoiceEnrollDialog(self, append=append).exec()
 
     def _manual_lock(self):
         """Menyudan qo'lda qulflash."""
@@ -3096,10 +2905,6 @@ def build_menu(w, tray_mode=False):
     m.addAction("Eslatma qo'shish").triggered.connect(w.open_reminder_dialog)
     m.addAction("Eslatmalarni ko'rish").triggered.connect(w.open_reminder_list)
     m.addAction("⏰ Uyg'onish rejasi").triggered.connect(w.open_wake_schedule)
-    m.addAction("🎙 Ovoz qulfiga yozilish").triggered.connect(
-        lambda: w.open_voice_enroll())
-    m.addAction("🎙 Ovoz qulfiga qo'shimcha yozilish").triggered.connect(
-        lambda: w.open_voice_enroll(append=True))
     m.addSeparator()
     # ---- hissiyotlar (pet yuz ifodalari) ----
     em = m.addMenu("Hissiyotlar")
@@ -3208,119 +3013,6 @@ class SnapWorker(QThread):
         self.done.emit(True, path)
 
 
-class VoiceUnlockWorker(QThread):
-    """Qulf ekrani orqasida DOIMY "quloq": mikrofondan bloklar oladi,
-    VadSegmenter gap bo'lagini ajratadi, bo'lak ega ovoz namunasi (voiceprint)
-    bilan solishtiriladi. Hammasi shu thread'da - UI qotmaydi.
-
-    Xavfsizlik:
-      * urinishlar AttemptLedger'da cheklangan (3 xato -> 60 s kutish,
-        jami 40 bo'lakdan so'ng ovozli ochish bu seansda o'chadi);
-      * parol kiritish HECH QACHON o'chirmaydi - bu faqat qo'shimcha yo'l;
-      * ovoz tanilmasa KAMERA ISHLAMAYDI (intruder snap faqat xato parolda);
-      * mikrofon/model bo'lmasa jarayon o'lmaydi, `unavailable` bilan xabar
-        beradi va parol rejimiga qaytamiz.
-    """
-    result = Signal(bool, str, str)     # (mos_mi, qisqa_holat, batafsil)
-    unavailable = Signal(str)           # ovozli ochish imkoni bo'lmadi
-    cooldown = Signal(float)            # kutish vaqti (soniya) boshlandi
-
-    SAMPLE_RATE = 16000
-    BLOCK_MS = 30
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._stop = False
-        self._paused = False
-        from tools import voiceprint_ops
-        self.ops = voiceprint_ops
-        self.ledger = voiceprint_ops.AttemptLedger(
-            max_fails=3, cooldown_seconds=60.0, max_attempts=40)
-
-    def stop(self):
-        self._stop = True
-
-    def set_paused(self, paused: bool):
-        """Foydalanuvchi 'Ovozni o'chirish' tugmasi bilan boshqaradi."""
-        self._paused = bool(paused)
-
-    @property
-    def paused(self) -> bool:
-        return self._paused
-
-    def run(self):
-        import queue as _queue
-        try:
-            import sounddevice as sd
-        except Exception as exc:  # noqa: BLE001
-            self.unavailable.emit(f"mikrofon kutubxonasi yo'q: {exc}")
-            return
-        if not self.ops.available():
-            self.unavailable.emit("resemblyzer o'rnatilmagan")
-            return
-        templates = self.ops.load_templates()
-        if templates is None:
-            self.unavailable.emit("ovoz namunasini ro'yxatga olish kerak")
-            return
-
-        blocks: _queue.Queue = _queue.Queue(maxsize=64)
-
-        def callback(indata, _frames, _t_info, status):
-            # status — signaldagi vaqtinchalik xatolar (overrun/underflow):
-            # ular o'ldirmaydi, keyingi to'g'ri bloklar bilan davom etamiz.
-            try:
-                blocks.put_nowait(indata[:, 0].copy())
-            except Exception:  # noqa: BLE001 - navbat to'lgan (kechiktirilgan)
-                pass
-
-        seg = self.ops.VadSegmenter(rate=self.SAMPLE_RATE,
-                                   block_ms=self.BLOCK_MS,
-                                   start_rms=self.ops.start_rms(),
-                                   stop_rms=self.ops.stop_rms())
-        try:
-            with sd.InputStream(samplerate=self.SAMPLE_RATE, channels=1,
-                                dtype="float32", blocksize=int(self.SAMPLE_RATE
-                                                              * self.BLOCK_MS / 1000),
-                                callback=callback):
-                while not self._stop:
-                    if self._paused:
-                        seg.reset()
-                        time.sleep(0.2)
-                        continue
-                    try:
-                        block = blocks.get(timeout=0.2)
-                    except _queue.Empty:
-                        continue          # mikrofondan yangi blok yo'q - xato emas
-                    if not self.ledger.allow():
-                        if self.ledger.exhausted:
-                            self.unavailable.emit("urinishlar chegarasiga yetildi")
-                            return
-                        left = self.ledger.seconds_left()
-                        self.cooldown.emit(left)
-                        seg.reset()
-                        time.sleep(min(1.0, max(0.05, left)))
-                        continue
-                    piece = seg.push(block)
-                    if piece is None:
-                        continue
-                    self.ledger.register_attempt()
-                    ok, stat, detail = self.ops.verify_pcm(piece, self.SAMPLE_RATE)
-                    if ok:
-                        self.result.emit(True, stat, detail)
-                        return
-                    if stat == "qisqa":
-                        continue          # texnik rad - xato hisoblanmaydi
-                    if stat in ("model yo'q", "ro'yxat yo'q"):
-                        self.unavailable.emit(detail)
-                        return
-                    if self.ledger.register_fail():
-                        self.cooldown.emit(self.ledger.seconds_left())
-                    self.result.emit(False, stat, detail)
-        except Exception as exc:  # noqa: BLE001 - mikrofon band/yo'q
-            self.unavailable.emit(str(exc))
-
-
-
 class LockScreen(QWidget):
     """
     To'liq ekranli qulf — kompyuter yonganida ish stolini to'sib turadi.
@@ -3397,8 +3089,6 @@ class LockScreen(QWidget):
         self._result = False
         self._snap_worker = None
         self._snaps = 0
-        self._voice = None          # VoiceUnlockWorker (kuchli reference!)
-        self._voice_ops = None      # tools.voiceprint_ops yoki None
 
         self._build_ui()
         self.showFullScreen()
@@ -3418,10 +3108,6 @@ class LockScreen(QWidget):
         self._remote_timer = QTimer(self)
         self._remote_timer.timeout.connect(self._check_remote_unlock)
         self._remote_timer.start(1000)
-
-        # Doimiy quloq: mikrofon bor va ovoz namunasi ro'yxatdan o'tgan bo'lsa,
-        # qulf ega ovozini tinglab ochilishi mumkin.
-        self._start_voice()
 
         # Video fon'ni ko'rsatilgandan keyin boshlaymiz (o'lcham tayyor bo'lsin).
         if self._video is not None:
@@ -3517,23 +3203,12 @@ class LockScreen(QWidget):
         enter_btn = QPushButton("KIRISH")
         enter_btn.clicked.connect(self._try_pass)
         btn_row.addWidget(enter_btn)
-        self.voice_btn = QPushButton("🎙 OVOZNI O'CHIRISH")
-        self.voice_btn.clicked.connect(self._toggle_voice)
-        self.voice_btn.hide()
-        btn_row.addWidget(self.voice_btn)
         pr.addLayout(btn_row)
 
         hint = QLabel("Yuna sizni kutmoqda...")
         hint.setObjectName("hint")
         hint.setAlignment(Qt.AlignCenter)
         pr.addWidget(hint)
-
-        self.voice_lbl = QLabel("")
-        self.voice_lbl.setObjectName("hint")
-        self.voice_lbl.setAlignment(Qt.AlignCenter)
-        self.voice_lbl.setWordWrap(True)
-        self.voice_lbl.hide()
-        pr.addWidget(self.voice_lbl)
 
         self.pass_row.hide()
         cv.addWidget(self.pass_row)
@@ -3695,81 +3370,6 @@ class LockScreen(QWidget):
             except OSError:
                 pass
 
-    # ---- Ovoz bilan ochish (doimiy quloq) ----
-    def _start_voice(self):
-        """Imkon bo'lsa tinglashni boshlaydi: model + mikrofon + ro'yxat.
-        Birortasi yo'q bo'lsa parol rejimi o'zgarishsiz qoladi."""
-        try:
-            from tools import voiceprint_ops
-        except Exception:
-            return
-        self._voice_ops = voiceprint_ops
-        if not (voiceprint_ops.enabled() and voiceprint_ops.available()
-                and voiceprint_ops.has_enrollment()):
-            return
-        self._voice = VoiceUnlockWorker(self)
-        self._voice.result.connect(self._on_voice_result)
-        self._voice.unavailable.connect(self._on_voice_unavailable)
-        self._voice.cooldown.connect(self._on_voice_cooldown)
-        self._voice.start()
-        self.voice_lbl.setText(
-            "🎙 Ovoz bilan ochish faol — odatiy bir gap ayting.")
-        self.voice_lbl.show()
-        self.voice_btn.setText("🎙 OVOZNI O'CHIRISH")
-        self.voice_btn.show()
-
-    def _toggle_voice(self):
-        if self._voice is None:
-            return
-        paused = not self._voice.paused
-        self._voice.set_paused(paused)
-        self.voice_btn.setText("🔇 OVOZNI YOQISH" if paused
-                               else "🎙 OVOZNI O'CHIRISH")
-        self.voice_lbl.setText(
-            "🔇 Ovoz bilan ochish vaqtincha o'chirilgan — parolni kiriting."
-            if paused else "🎙 Ovoz bilan ochish faol — odatiy bir gap ayting.")
-
-    def _on_voice_result(self, ok, stat, detail):
-        if ok:
-            self._stop_voice()
-            self._unlock(f"🎙 Ovoz tanindi ({stat}). Xush kelibsiz, Doston! ✔")
-            return
-        # Ovoz mos kelmadi: FAQAT xabar qilamiz - rasmga OLIHMAYMIZ.
-        # Kamera faqat parol xato kiritilganda ishlaydi (_try_pass).
-        self._show_status("❌ Ovoz tanilmadi. " + detail)
-
-    def _on_voice_unavailable(self, msg):
-        self._stop_voice()          # thread tugagan bo'lsa ham resurs bo'shashin
-        self._clear_voice_ui()
-        self._show_status("Parolni kiriting. (ovozli ochish ishlamadi)")
-        try:
-            log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                    "intruders.log")
-            with open(log_path, "a", encoding="utf-8") as fh:
-                fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  voice-off: {msg}\n")
-        except OSError:
-            pass
-
-    def _on_voice_cooldown(self, seconds):
-        if seconds > 0:
-            self._show_status(
-                f"⏳ Juda ko'p urinish — {int(round(seconds))} soniya kutamiz.")
-
-    def _clear_voice_ui(self):
-        self.voice_btn.hide()
-        self.voice_lbl.hide()
-
-    def _stop_voice(self):
-        """Tinglashni to'xtatadi (mikrofonni bo'shatadi)."""
-        worker, self._voice = self._voice, None
-        if worker is None:
-            return
-        try:
-            worker.stop()
-            worker.wait(2000)
-        except Exception:
-            pass
-
     def _check_remote_unlock(self):
         """Tiriklik belgisi + bot yozgan masofadan ochish so'rovi."""
         lock_request.heartbeat()
@@ -3783,12 +3383,10 @@ class LockScreen(QWidget):
         self._result = True
         self._clock_timer.stop()
         self._remote_timer.stop()
-        self._stop_voice()
         self._show_status(msg)
         QTimer.singleShot(600, self._finish)
 
     def _finish(self):
-        self._stop_voice()
         self._release_player()
         self.hide()
         # _on_done callback o'rnatilgan bo'lsa uni chaqiramiz (qayta qulflash)
@@ -3934,18 +3532,6 @@ def run_lock_mode() -> int:
     return 0
 
 
-def run_voice_enroll_mode(append: bool = False) -> int:
-    """python companion.py --enroll-voice [--append]
-    Qulfni ovoz bilan ochish uchun eganing ovozini yozib oladi (3 namuna).
-    --append bilan mavjud ro'yxatga 2 ta qo'shimcha namuna qo'shiladi.
-    Yozib bo'lingach bo'saga .env ga yoziladi va qulf ekrani endi
-    mikrofonni tinglaydi."""
-    app = QApplication(sys.argv)          # noqa: F841 (Qt dialog uchun zarur)
-    dlg = VoiceEnrollDialog(append=append)
-    dlg.exec()
-    return 0
-
-
 def run_face_enroll_mode() -> int:
     """python companion.py --enroll-face
     Kameradan eganing yuzini 3 marta namuna qilib saqlaydi
@@ -4044,9 +3630,6 @@ def main():
 if __name__ == "__main__":
     if "--lock" in sys.argv:
         sys.exit(run_lock_mode())         # alohida screenlock rejimi (qo'lda)
-    if "--enroll-voice" in sys.argv:
-        # ovoz qulfiga yozilish (bir martalik); --append -> qo'shimcha namuna
-        sys.exit(run_voice_enroll_mode(append="--append" in sys.argv))
     if "--enroll-face" in sys.argv:
         sys.exit(run_face_enroll_mode())   # yuz qulfiga ega namunasi
     _install_crash_guard()

@@ -256,14 +256,6 @@ class LauncherActivity : AppCompatActivity() {
                                             launchSingleTop = true
                                         }
                                     },
-                                    onVoice = {
-                                        // Ovoz bilan ochish hali ishlamaydi - CHAT'ga
-                                        // o'tish qulfni aylanib o'tish yo'li edi.
-                                        vm.notice(
-                                            "Ovoz bilan ochish hozircha ishlamaydi - " +
-                                                "yuz ko'rsating yoki PIN kiriting",
-                                        )
-                                    },
                                     // Yuz skani - telefonning o'z yuz-ochish oynasi:
                                     faceAvailable = AuthPrompt.hasBiometric(this@LauncherActivity),
                                     onFaceScan = { onResult ->

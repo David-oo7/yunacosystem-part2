@@ -20,7 +20,7 @@ Loyiha bitta repo'ida quyidagi mustaqil mahsulotlarni birlashtiradi:
 | Mahsulot | Tavsif |
 |---|---|
 | **Telegram agent** | 47 ta vosita: tizim, fayl, ovoz, kamera, brauzer, musiqa, xotira |
-| **Desktop kompanion** | PySide6 animatsiyali yon dastur (kamera/yuz/ovoz qulfi) |
+| **Desktop kompanion** | PySide6 animatsiyali yon dastur (kamera/yuz qulfi) |
 | **Android ilova** | `launcher_app/` — Kotlin/Gradle mobil klient |
 
 ---
@@ -107,7 +107,7 @@ YO'Q → Yakuniy javob → bo'laklarga bo'linib Telegram ga yuborish
 yo'naltiradi; tasdiqlash oqimi; xato boshqaruvi va qayta urinishlar. |
 | `tools_registry.py` | Ikki jadval: `TOOLS_SCHEMA` (47 ta OpenAI-format
 vosita sxemasi) va `DISPATCH` (47 ta lambda — sxemani funksiyaga ulaydi). Shu
-yerning o'zida `FILE_SEND_TOOLS` va ovoz qulfi yordamchisi. |
+yerning o'zida `FILE_SEND_TOOLS` va voiceprint boshqaruv yordamchisi. |
 | `safety.py` | `is_dangerous()` — `config.yaml` → `dangerous_tools` ro'yxati;
 `_READONLY_ACTIONS` — tasdiq talab qilmaydigan o'qish amallari; `pending`
 tasdiqlash keshi (TTL **600 s**), `confirm`/`reject` mantiqi. |
