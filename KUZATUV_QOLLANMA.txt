@@ -1,7 +1,7 @@
 ================================================================================
  YUNA — KUZATUV VA O'Z-O'ZINI TUZATISH: NIMA QILINDI VA QANDAY YOQILADI
  Reja asosi: Yuna_monitoring_va_ozini_tuzatish_rejasi_v2.txt
- Sana: 2026-12-13 · Holat: kod tayyor, deploy qilinmagan
+ Sana: 2026-12-13 · Holat: deploy qilindi (9d958a2), kuzatuv jonli ishlayapti
 ================================================================================
 
 
@@ -153,17 +153,22 @@ Sabab: reja bo'yicha avval bir necha kun faqat kuzatuv ishlashi kerak.
   scripts/fixer_check.py     ->  opencode topildi, freebuff yo'q.
   /health payload            ->  "watchdog" maydoni qo'shildi (enabled: false).
 
-  Jonli sinalmagan: haqiqiy Render ogohlantirishi, avtomatik restart,
+  Jonli (deploydan keyin o'lchandi):
+    yuna-userbot /health -> watchdog.enabled=true, backend holati "ok";
+    yuna-backend /health -> watchdog.enabled=true, userbot "ok",
+                            cloud "to'xtatilgan (kutilgan holat)".
+
+  Jonli sinalmagan: haqiqiy ogohlantirish, avtomatik restart (hozir o'chiq),
   Freebuff/OpenCode bilan haqiqiy tuzatish va [Qo'llash] oqimi.
-  Bular deploy va yuqoridagi env sozlamalaridan keyin sinaladi.
 
 
 9. HALI QILINMAGAN (keyingi qadamlar)
 --------------------------------------------------------------------------------
 
-  1) Push + deploy (hozir kod faqat lokalda).
-  2) migrations/004_incidents.sql ni Supabase'da ishlatish.
-  3) RENDER_API_KEY ni Render Environment'iga qo'shish.
+  1) [BAJARILDI] Push + deploy; ikkala /health da watchdog ko'rinadi.
+  2) [BAJARILDI] RENDER_API_KEY ikkala Render xizmatiga qo'shildi.
+  3) [QOLDI] migrations/004_incidents.sql ni Supabase SQL Editor'da ishlatish.
+     Jadvalgacha kuzatuv lokal sqlite'da ishlaydi (Render restartda o'chadi).
   4) UptimeRobot: ikkala /health ga tashqi kuzatuv (ikkalasi birga yiqilsa).
   5) Freebuff CLI'ni o'rnatish (ixtiyoriy; hozir OpenCode ishlaydi).
   6) Watchdog 1-2 kun barqaror ishlagach WATCHDOG_AUTOFIX=1.
