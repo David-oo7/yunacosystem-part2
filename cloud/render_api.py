@@ -71,14 +71,23 @@ class RenderAPI:
         return data if isinstance(data, dict) else {}
 
     def suspended(self, service_id: str) -> bool | None:
-        """Xizmat to'xtatilganmi? Noma'lum bo'lsa None."""
+        """Xizmat to'xtatilganmi? Noma'lum bo'lsa None.
+
+        Render `suspended` ni satr sifatida qaytaradi: "suspended" yoki
+        "not_suspended". Bool deb hisoblash xato natija beradi.
+        """
         try:
             data = self.service(service_id)
         except RenderError:
             return None
         if "suspended" not in data:
             return None
-        return bool(data.get("suspended"))
+        value = data.get("suspended")
+        if isinstance(value, bool):
+            return value
+        if value is None:
+            return None
+        return str(value).strip().lower() in ("suspended", "true", "1", "yes")
 
     def latest_deploy(self, service_id: str) -> dict | None:
         try:

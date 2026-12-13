@@ -44,6 +44,12 @@ class RenderAPITestCase(unittest.TestCase):
             self.assertEqual(self.api.service("srv-1")["id"], "srv-1")
             self.assertTrue(self.api.suspended("srv-1"))
 
+    def test_suspended_string_values(self):
+        with self._patch(_FakeResponse({"suspended": "not_suspended"})):
+            self.assertFalse(self.api.suspended("srv-1"))
+        with self._patch(_FakeResponse({"suspended": "suspended"})):
+            self.assertTrue(self.api.suspended("srv-1"))
+
     def test_latest_deploy_unwraps(self):
         payload = [{"deploy": {"id": "dep-1", "status": "live"}}]
         with self._patch(_FakeResponse(payload)):

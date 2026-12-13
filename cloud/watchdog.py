@@ -176,8 +176,7 @@ class Watchdog:
             return info
         try:
             service = self.api.service(target.service_id)
-            if "suspended" in service:
-                info["suspended"] = bool(service.get("suspended"))
+            info["suspended"] = self.api.suspended(target.service_id)
             info["status"] = str(service.get("status") or "")
             deploy = self.api.latest_deploy(target.service_id)
             if deploy:
