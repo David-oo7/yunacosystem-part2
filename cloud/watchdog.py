@@ -414,8 +414,18 @@ WATCHDOG: Watchdog | None = None
 
 def status_snapshot() -> dict:
     if WATCHDOG is None:
-        return {"enabled": False, "reason": "watchdog ishga tushmagan", "targets": {}}
-    return WATCHDOG.snapshot()
+        # Sababni ko'rsatamiz: env ko'rinyaptimi va nishon bormi.
+        return {
+            "enabled": False,
+            "reason": "watchdog ishga tushmagan",
+            "env_enabled": config.watchdog_enabled,
+            "targets_cfg": config.watchdog_targets,
+            "targets": {},
+        }
+    snap = WATCHDOG.snapshot()
+    snap["env_enabled"] = config.watchdog_enabled
+    snap["targets_cfg"] = config.watchdog_targets
+    return snap
 
 
 def render_services_text() -> str:
