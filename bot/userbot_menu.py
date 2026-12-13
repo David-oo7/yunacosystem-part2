@@ -6,6 +6,7 @@ Kod va 2FA parol oddiy matn sifatida qabul qilinadi (1-2-3-4-5 ko'rinishida
 ham), o'qilgach foydalanuvchining xabari darhol o'chiriladi va hech qayerda
 saqlanmaydi. Faqat OWNER_ID ishlata oladi.
 """
+import asyncio
 import logging
 import os
 import time
@@ -74,6 +75,7 @@ def _menu_keyboard() -> InlineKeyboardMarkup:
                 callback_data="ub_pause",
             ),
         ])
+    rows.append([InlineKeyboardButton("🩺 Server holati", callback_data="ub_servers")])
     rows.append([InlineKeyboardButton("✖️ Yopish", callback_data="ub_close")])
     return InlineKeyboardMarkup(rows)
 
@@ -301,6 +303,13 @@ async def handle_pending(update: Update, context: ContextTypes.DEFAULT_TYPE, tex
     return False
 
 
+async def servers_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """`/servers` — server holati (faqat egasi)."""
+    if update.effective_user is None or not _owner(update.effective_user.id):
+        return
+    await update.message.reply_text(status_text(), parse_mode=None)
+
+
 async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     user_id = query.from_user.id
@@ -316,6 +325,49 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _clear_state(context)
         await _show_menu(update, context, query)
         return
+
+    if data == "ub_servers":
+        # Kuzatuv holati: qaysi xizmat ishlayapti, AI rejimi, oxirgi tekshiruv.
+        from cloud import watchdog
+
+        await query.edit_message_text(
+            watchdog.render_services_text(), parse_mode=None
+        )
+        return
+
+    if data.startswith("fx_"):
+        # Tuzatuvchi taklifi: [Qo'llash] [Rad etish] [Diff].
+        from cloud.incidents import incident_text
+        from laptop_agent import repair
+
+        action, _, incident_id = data.partition(":")
+        worker = repair.RepairWorker()
+        store_ = worker.store
+        incident = store_.get(incident_id)
+        if incident is None:
+            await query.message.reply_text("Taklif topilmadi (muddati o'tgan).")
+            return
+        if action == "fx_diff":
+            detail = (
+                f"{incident_text(incident)}\n\nFayl/satr: {incident.get('diff_stat') or '?'}"
+            )
+            await query.message.reply_text(detail[:4000], parse_mode=None)
+            return
+        if action == "fx_apply":
+            await query.message.reply_text("⏳ Branch master'ga qo'shilmoqda...")
+            result = await asyncio.to_thread(worker.apply, incident_id)
+            text = (
+                "✅ Qo'llandi. Render deploy kuzatiladi."
+                if result.get("ok")
+                else f"⚠️ Qo'llanmadi: {result.get('reason')}"
+            )
+            await query.message.reply_text(text, parse_mode=None)
+            return
+        if action == "fx_reject":
+            result = await asyncio.to_thread(worker.reject, incident_id)
+            text = "❌ Rad etildi." if result.get("ok") else "⚠️ Rad etib bo'lmadi."
+            await query.message.reply_text(text, parse_mode=None)
+            return
 
     if data == "ub_close":
         _clear_state(context)
@@ -452,6 +504,26 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
 
+def status_text() -> str:
+    """/status uchun qisqa matn: serverlar, AI rejimi va tuzatish takliflari."""
+    from cloud import watchdog
+
+    lines = [watchdog.render_services_text()]
+    try:
+        from userbot.local_reply import state as local_state
+
+        snap = local_state.snapshot()
+        lines.append(
+            f"AI rejimi: {snap.get('reply_mode', '?')} · "
+            f"xatolar: {snap.get('ai_fail_count', 0)}"
+        )
+    except Exception:  # noqa: BLE001 - holat matni botni yiqitmasin
+        pass
+    return "\n".join(line for line in lines if line)
+
+
 def register(app: Application):
     app.add_handler(CommandHandler("userbot", userbot_command))
+    app.add_handler(CommandHandler("servers", servers_command))
     app.add_handler(CallbackQueryHandler(handle_callback, pattern=r"^ub_"))
+    app.add_handler(CallbackQueryHandler(handle_callback, pattern=r"^fx_"))

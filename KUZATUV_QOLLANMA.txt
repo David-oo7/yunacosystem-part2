@@ -1,0 +1,174 @@
+================================================================================
+ YUNA — KUZATUV VA O'Z-O'ZINI TUZATISH: NIMA QILINDI VA QANDAY YOQILADI
+ Reja asosi: Yuna_monitoring_va_ozini_tuzatish_rejasi_v2.txt
+ Sana: 2026-12-13 · Holat: kod tayyor, deploy qilinmagan
+================================================================================
+
+
+1. QISQA XULOSA
+--------------------------------------------------------------------------------
+
+Kodga kiritildi:
+  - kuzatuv (watchdog): /health + Render holati, ogohlantirish, restart limiti;
+  - hodisalar bazasi: bir muammo = bir hodisa (Supabase yoki SQLite);
+  - loglarni tozalash va xato turini aniqlash;
+  - laptopdagi tuzatuvchi: Freebuff -> OpenCode zanjiri, git worktree,
+    tekshiruv darvozasi, Telegramda [Qo'llash] [Rad etish] [Diff];
+  - /status, /servers va "🩺 Server holati" tugmasi.
+
+Hozircha O'CHIQ (ataylab):
+  - WATCHDOG_AUTOFIX=0 (avtomatik restart yo'q);
+  - FIXER_ENABLED=0 (kod tuzatish yo'q).
+
+Sabab: reja bo'yicha avval bir necha kun faqat kuzatuv ishlashi kerak.
+
+
+2. YANGI FAYLLAR
+--------------------------------------------------------------------------------
+
+  cloud/render_api.py       Render API: holat, deploy, restart, rollback, loglar.
+  cloud/log_sanitizer.py    Kalit/token/telefon/karta tozalash, xato turi.
+  cloud/incidents.py        Hodisalar va harakatlar jurnali (baza).
+  cloud/watchdog.py         Kuzatuv sikli va qoidalar.
+  laptop_agent/fixer_cli.py Freebuff/OpenCode chaqiruvi (toza env, timeout).
+  laptop_agent/repair.py    Worktree, tekshiruv, taklif, qo'llash/rad etish.
+  migrations/004_incidents.sql          Supabase jadvallari.
+  scripts/fixer_check.py    Qaysi CLI topilganini ko'rsatadi.
+  tests/test_watchdog.py, test_render_api.py, test_incidents.py,
+  tests/test_log_sanitizer.py, test_repair.py, test_fixer_cli.py
+
+
+3. O'ZGARGAN FAYLLAR
+--------------------------------------------------------------------------------
+
+  userbot/worker.py      watchdog ishga tushadi; /health ga `watchdog` maydoni.
+  server/app.py          watchdog lifespan'da; /health ga `watchdog`.
+  bot/userbot_menu.py    /servers, "🩺 Server holati", fx_* tugmalari.
+  bot/telegram_handler.py /status javobiga server holati qo'shildi.
+  laptop_agent/__main__.py  FIXER_ENABLED=1 bo'lsa tuzatuvchi sikl.
+  core/config.py, config.yaml  watchdog va fixer sozlamalari.
+  render.yaml            yangi env o'zgaruvchilar.
+  tests/test_userbot_remote.py  Windows fayl qulfi tuzatildi.
+  .gitignore             .tmpcheck/ va GameBooster/.
+
+
+4. QANDAY ISHLAYDI
+--------------------------------------------------------------------------------
+
+  yuna-userbot ichida:  watchdog -> yuna-backend /health va Render holati
+  yuna-backend ichida:  watchdog -> yuna-userbot /health, yuna-cloud holati
+
+  Har biri faqat BOSHQA xizmatni restart qiladi (o'zini emas).
+
+  Muammo aniqlanishi:
+    1) ketma-ket 3 marta xato (WATCHDOG_FAIL_THRESHOLD);
+    2) Render loglaridan sabab olinadi va tozalanadi;
+    3) egasiga BITTA xabar (30 daqiqa cooldown);
+    4) tuzalganda BITTA yakun xabari;
+    5) WATCHDOG_AUTOFIX=1 bo'lsa: restart, soatiga 3 martadan ko'p emas.
+
+  Restart qilinmaydi: 401/402/403, "Conflict: getUpdates", yuna-cloud,
+  build/module xatolari (ular kod tuzatishni talab qiladi).
+
+  Normal holatlar (xato emas):
+    - bot_paused=true        lokal bot lease ushlab turibdi;
+    - reply_mode="local"     AI ishlamayapti, lokal zaxira ishlayapti;
+    - yuna-cloud suspended   reja bo'yicha to'xtatilgan.
+
+  Kod tuzatish (faqat FIXER_ENABLED=1 va kod xatosida):
+    1) hodisa "open/diagnosing" bo'lsa laptop uni oladi;
+    2) origin/master'dan vaqtinchalik worktree (ishchi papka tegilmaydi);
+    3) Freebuff chaqiriladi; topilmasa yoki ishlamasa — OpenCode;
+    4) fayl chegarasi (5 ta), satr chegarasi (150), taqiqlangan fayllar;
+    5) compileall + pytest (tests) o'tishi shart;
+    6) branch push -> sizga xabar: [Qo'llash] [Rad etish] [Diff];
+    7) [Qo'llash] -> branch master'ga qo'shiladi va push (Render deploy);
+    8) 24 soat ichida tasdiqlanmasa taklif "expired" bo'ladi.
+
+
+5. YOQISH TARTIBI (qo'lda, bir marta)
+--------------------------------------------------------------------------------
+
+  1) Supabase: migrations/004_incidents.sql ni SQL Editor'da ishlating.
+  2) Render Dashboard -> yuna-userbot -> Environment:
+       WATCHDOG_ENABLED=1
+       WATCHDOG_TARGETS=backend
+       RENDER_API_KEY=<kalit>            (faqat shu yerda, sync: false)
+     yuna-backend -> Environment:
+       WATCHDOG_ENABLED=1
+       WATCHDOG_TARGETS=userbot,cloud
+       RENDER_API_KEY=<kalit>
+  3) Service ID'lar render.yaml'da yozilgan (backend/userbot/cloud).
+  4) Deploy qiling (push -> autoDeploy).
+  5) Tekshirish: https://yuna-userbot.onrender.com/health da "watchdog" bo'lsin.
+  6) Telegramda /status yoki /servers -> holat matni.
+  7) Bir-ikki kun faqat kuzatuvda qoldiring.
+  8) Keyin WATCHDOG_AUTOFIX=1 qiling (restart).
+  9) Eng oxirida laptopda FIXER_ENABLED=1 va Fixer sinaladi.
+
+
+6. LAPTOPDAGI TUZATUVCHI
+--------------------------------------------------------------------------------
+
+  Tekshirish:  python scripts/fixer_check.py
+
+  Hozirgi mashinada:
+    freebuff  — TOPILMADI (Freebuff desktop o'rnatilgan, lekin CLI PATH'da yo'q);
+    opencode  — topildi (C:\Users\David_0458\AppData\Roaming\npm\opencode.CMD).
+
+  Ya'ni hozir tuzatish OpenCode bilan ishlaydi. Freebuff CLI o'rnatilsa,
+  birinchi navbatda u sinaladi (FIXER_PRIMARY=freebuff).
+
+  Maxsus buyruq kerak bo'lsa:
+    FIXER_COMMAND_FREEBUFF=["freebuff","-p","{prompt}"]
+    FIXER_COMMAND_OPENCODE=["opencode","run","--auto","{prompt}"]
+
+  Boshqa sozlamalar: FIXER_TIMEOUT_SECONDS=600, FIXER_MAX_ATTEMPTS=3,
+  FIXER_MAX_FILES=5, FIXER_MAX_CHANGED_LINES=150, INCIDENT_POLL_SECONDS=30.
+
+  Eslatma: Freebuff/OpenCode kodni o'z AI xizmatiga yuboradi. Maxfiy kalitlar
+  worktree'ga tushmaydi (.env gitignore'da) va env tozalanadi.
+
+
+7. XAVFSIZLIK QOIDALARI (kodda)
+--------------------------------------------------------------------------------
+
+  1) RENDER_API_KEY laptopda ishlatilmaydi; laptop Render'ga tegmaydi.
+  2) Tasdiqsiz master'ga hech narsa tushmaydi; faqat fix/auto-* branch push.
+  3) Taqiqlangan fayllar: .env*, core/safety.py, laptop_agent/protocol.py,
+     cloud/agent_hub.py, userbot/rules.py, companion_desktop/, launcher_app/,
+     scripts/, memory/, secrets/.
+  4) requirements*, render.yaml, migrations/ o'zgarsa qo'shimcha tasdiq belgisi.
+  5) Log promptda faqat "DATA" sifatida; undagi buyruqlar bajarilmaydi.
+  6) 401/402/403 va Conflict'da restart ham, kod tuzatish ham yo'q.
+  7) Har harakat yuna_watchdog_actions jadvaliga yoziladi.
+  8) Telegram tugmalari faqat OWNER_ID uchun ishlaydi.
+
+
+8. SINOV NATIJASI (o'lchandi)
+--------------------------------------------------------------------------------
+
+  python -m pytest tests -q  ->  3 marta ketma-ket: 597 passed, 0 failed.
+  python -m compileall ...   ->  xato yo'q.
+  scripts/fixer_check.py     ->  opencode topildi, freebuff yo'q.
+  /health payload            ->  "watchdog" maydoni qo'shildi (enabled: false).
+
+  Jonli sinalmagan: haqiqiy Render ogohlantirishi, avtomatik restart,
+  Freebuff/OpenCode bilan haqiqiy tuzatish va [Qo'llash] oqimi.
+  Bular deploy va yuqoridagi env sozlamalaridan keyin sinaladi.
+
+
+9. HALI QILINMAGAN (keyingi qadamlar)
+--------------------------------------------------------------------------------
+
+  1) Push + deploy (hozir kod faqat lokalda).
+  2) migrations/004_incidents.sql ni Supabase'da ishlatish.
+  3) RENDER_API_KEY ni Render Environment'iga qo'shish.
+  4) UptimeRobot: ikkala /health ga tashqi kuzatuv (ikkalasi birga yiqilsa).
+  5) Freebuff CLI'ni o'rnatish (ixtiyoriy; hozir OpenCode ishlaydi).
+  6) Watchdog 1-2 kun barqaror ishlagach WATCHDOG_AUTOFIX=1.
+  7) Eng oxirida FIXER_ENABLED=1 va test branch'da sinov.
+
+================================================================================
+ Hujjat oxiri. Maxfiy kalitlar kiritilmagan.
+================================================================================

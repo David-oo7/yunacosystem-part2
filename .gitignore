@@ -79,4 +79,7 @@ memory/security_log.txt
 memory/logs/
 # Kompanionning lokal loglari
 companion_desktop/intruders.log
+# Mahalliy sinov papkalari va o'yin buster artefaktlari (commit qilinmaydi)
+.tmpcheck/
+GameBooster/
 secrets/

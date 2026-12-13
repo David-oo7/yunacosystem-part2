@@ -199,11 +199,25 @@ async def lifespan(app: FastAPI):
         tool_bridge.set_remote(hub.call_sync)
 
     app.state.bot_runner = bot_runner
+
+    # Kuzatuv: backend userbot'ni kuzatadi (o'zini restart qilmaydi).
+    try:
+        from cloud import watchdog as watchdog_module
+
+        watchdog_module.start_watchdog()
+    except Exception:  # noqa: BLE001 - kuzatuv API'ni yiqitmasin
+        logger.exception("Watchdog'ni ishga tushirib bo'lmadi")
     try:
         yield
     finally:
         from core import tool_bridge
 
+        try:
+            from cloud import watchdog as watchdog_module
+
+            watchdog_module.stop_watchdog()
+        except Exception:  # noqa: BLE001
+            pass
         tool_bridge.set_remote(None)
         if bot_runner is not None:
             await bot_runner.stop()
@@ -259,6 +273,12 @@ def create_app() -> FastAPI:
         if hub is not None:
             payload["agent"] = hub.status()
             payload["agent_bridge"] = config.agent_bridge
+        try:
+            from cloud import watchdog
+
+            payload["watchdog"] = watchdog.status_snapshot()
+        except Exception:  # noqa: BLE001 - health javobi yiqilmasin
+            payload["watchdog"] = {"enabled": False}
         return payload
 
     @application.post(

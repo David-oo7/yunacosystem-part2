@@ -38,8 +38,11 @@ DEFAULT_SETTINGS = {
 def _connect():
     """SQLite ulanishi (loyihadagi memory/db.py bilan bir xil fayl)."""
     Path(config.db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(config.db_path)
+    # timeout/busy_timeout: Windows'da boshqa ulanish qisqa vaqt ushlab tursa,
+    # "database is locked" xatosi o'rniga kutadi.
+    conn = sqlite3.connect(config.db_path, timeout=10)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA journal_mode=WAL")
     conn.row_factory = sqlite3.Row
     return conn

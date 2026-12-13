@@ -12,7 +12,9 @@ from userbot import remote_store, store
 
 class UserbotRemoteStoreTestCase(unittest.TestCase):
     def setUp(self):
-        self._tmp_dir = tempfile.TemporaryDirectory()
+        # Windows: sqlite WAL fayli ba'zan bir oz ushlanib qoladi — cleanup
+        # xatosini o'tkazib yuboramiz (test natijasiga ta'sir qilmaydi).
+        self._tmp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self._original_data = dict(config._data)
         self._original_key = config.userbot_session_key
         self._original_supabase = (

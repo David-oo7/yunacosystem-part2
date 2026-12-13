@@ -311,10 +311,15 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     if not _allowed(user_id):
         return
+    server_status = ""
+    try:
+        server_status = userbot_menu.status_text()
+    except Exception:  # noqa: BLE001 - holat olinmasa bot yiqilmasin
+        logger.exception("Server holatini olib bo'lmadi")
     await update.message.reply_text(
         f"ℹ️ **Agent holati**\n\n"
         f"• Model: {_model_label()}\n"
-        f"• Ovozli javob: o'chiq",
+        f"• Ovozli javob: o'chiq\n\n{server_status}",
         reply_markup=MAIN_KEYBOARD,
         parse_mode="Markdown",
     )

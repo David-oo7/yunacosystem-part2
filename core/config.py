@@ -642,5 +642,168 @@ class Config:
             path = BASE_DIR / path
         return str(path)
 
+    # ---- Kuzatuv (watchdog) - cloud/ xizmatlarida ishlaydi ----
+
+    def _section(self, name: str) -> dict:
+        """config.yaml dagi bo'lim (masalan `watchdog`, `fixer`)."""
+        raw = self._data.get(name)
+        return raw if isinstance(raw, dict) else {}
+
+    @property
+    def watchdog_enabled(self) -> bool:
+        """Kuzatuv yoqilganmi? Env ustuvor, keyin config.yaml `watchdog.enabled`."""
+        raw = os.getenv("WATCHDOG_ENABLED", "").strip().lower()
+        if not raw:
+            raw = str(self._section("watchdog").get("enabled", "0")).lower()
+        return raw in ("1", "true", "yes", "on")
+
+    @property
+    def watchdog_targets(self) -> list[str]:
+        """Kuzatiladigan xizmatlar: `backend`, `userbot`, `cloud` (vergul bilan)."""
+        raw = os.getenv("WATCHDOG_TARGETS", "").strip()
+        if not raw:
+            raw = str(self._section("watchdog").get("targets", "") or "")
+        return [item.strip().lower() for item in raw.split(",") if item.strip()]
+
+    @property
+    def watchdog_backend_url(self) -> str:
+        return os.getenv(
+            "WATCHDOG_BACKEND_URL", "https://yuna-backend-suc3.onrender.com"
+        ).strip().rstrip("/")
+
+    @property
+    def watchdog_userbot_url(self) -> str:
+        return os.getenv(
+            "WATCHDOG_USERBOT_URL", "https://yuna-userbot.onrender.com"
+        ).strip().rstrip("/")
+
+    @property
+    def watchdog_interval_seconds(self) -> int:
+        try:
+            return max(30, int(os.getenv("WATCHDOG_INTERVAL_SECONDS", "90")))
+        except (TypeError, ValueError):
+            return 90
+
+    @property
+    def watchdog_fail_threshold(self) -> int:
+        try:
+            return max(1, int(os.getenv("WATCHDOG_FAIL_THRESHOLD", "3")))
+        except (TypeError, ValueError):
+            return 3
+
+    @property
+    def watchdog_health_timeout_seconds(self) -> float:
+        try:
+            return float(max(10, int(os.getenv("WATCHDOG_HEALTH_TIMEOUT_SECONDS", "60"))))
+        except (TypeError, ValueError):
+            return 60.0
+
+    @property
+    def watchdog_autofix(self) -> bool:
+        """1-daraja (avtomatik restart) yoqilganmi? Sukut: o'chiq."""
+        raw = os.getenv("WATCHDOG_AUTOFIX", "").strip().lower()
+        if not raw:
+            raw = str(self._section("watchdog").get("autofix", "0")).lower()
+        return raw in ("1", "true", "yes", "on")
+
+    @property
+    def watchdog_max_restarts_per_hour(self) -> int:
+        try:
+            return max(0, int(os.getenv("WATCHDOG_MAX_RESTARTS_PER_HOUR", "3")))
+        except (TypeError, ValueError):
+            return 3
+
+    @property
+    def watchdog_alert_cooldown_min(self) -> int:
+        try:
+            return max(1, int(os.getenv("WATCHDOG_ALERT_COOLDOWN_MIN", "30")))
+        except (TypeError, ValueError):
+            return 30
+
+    # ---- Render (kalit faqat cloud muhitida) ----
+
+    @property
+    def render_api_key(self) -> str:
+        return os.getenv("RENDER_API_KEY", "").strip()
+
+    @property
+    def render_service_id_backend(self) -> str:
+        return os.getenv("RENDER_SERVICE_ID_BACKEND", "").strip()
+
+    @property
+    def render_service_id_userbot(self) -> str:
+        return os.getenv("RENDER_SERVICE_ID_USERBOT", "").strip()
+
+    @property
+    def render_service_id_cloud(self) -> str:
+        return os.getenv("RENDER_SERVICE_ID_CLOUD", "").strip()
+
+    # ---- Tuzatuvchi agent (faqat laptopda) ----
+
+    @property
+    def fixer_enabled(self) -> bool:
+        raw = os.getenv("FIXER_ENABLED", "").strip().lower()
+        if not raw:
+            raw = str(self._section("fixer").get("enabled", "0")).lower()
+        return raw in ("1", "true", "yes", "on")
+
+    @property
+    def fixer_primary(self) -> str:
+        return (
+            os.getenv("FIXER_PRIMARY", "").strip().lower()
+            or str(self._section("fixer").get("primary", "freebuff")).strip().lower()
+            or "freebuff"
+        )
+
+    @property
+    def fixer_fallback(self) -> str:
+        return (
+            os.getenv("FIXER_FALLBACK", "").strip().lower()
+            or str(self._section("fixer").get("fallback", "opencode")).strip().lower()
+            or "opencode"
+        )
+
+    @property
+    def fixer_timeout_seconds(self) -> int:
+        try:
+            return max(60, int(os.getenv("FIXER_TIMEOUT_SECONDS", "600")))
+        except (TypeError, ValueError):
+            return 600
+
+    @property
+    def fixer_max_attempts(self) -> int:
+        try:
+            return max(1, int(os.getenv("FIXER_MAX_ATTEMPTS", "3")))
+        except (TypeError, ValueError):
+            return 3
+
+    @property
+    def fixer_max_files(self) -> int:
+        try:
+            return max(1, int(os.getenv("FIXER_MAX_FILES", "5")))
+        except (TypeError, ValueError):
+            return 5
+
+    @property
+    def fixer_max_changed_lines(self) -> int:
+        try:
+            return max(10, int(os.getenv("FIXER_MAX_CHANGED_LINES", "150")))
+        except (TypeError, ValueError):
+            return 150
+
+    @property
+    def incident_poll_seconds(self) -> int:
+        try:
+            return max(10, int(os.getenv("INCIDENT_POLL_SECONDS", "30")))
+        except (TypeError, ValueError):
+            return 30
+
+    @property
+    def incident_proposal_ttl_hours(self) -> int:
+        try:
+            return max(1, int(os.getenv("INCIDENT_PROPOSAL_TTL_HOURS", "24")))
+        except (TypeError, ValueError):
+            return 24
+
 
 config = Config()

@@ -94,6 +94,13 @@ def _status_payload() -> dict:
     }
     # reply_mode / ai_fail_count / last_ai_error - lokal zaxira holati.
     payload.update(local_reply_state.snapshot())
+    # Kuzatuv holati (/status va tashqi tekshiruv uchun).
+    try:
+        from cloud import watchdog
+
+        payload["watchdog"] = watchdog.status_snapshot()
+    except Exception:  # noqa: BLE001 - holat javobi hech qachon yiqilmasin
+        payload["watchdog"] = {"enabled": False}
     return payload
 
 
@@ -350,6 +357,12 @@ def main() -> int:
         return 1
 
     server = start_health_server()
+
+    # Kuzatuv: userbot backend'ni kuzatadi (o'zini restart qilmaydi).
+    from cloud import watchdog as watchdog_module
+
+    watchdog_module.start_watchdog()
+
     logger.info(
         "Userbot worker ishga tushdi (owner=%s, provider=%s)",
         config.owner_id or "yo'q",
@@ -376,6 +389,12 @@ def main() -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        try:
+            from cloud import watchdog as watchdog_module
+
+            watchdog_module.stop_watchdog()
+        except Exception:  # noqa: BLE001
+            pass
         manager.stop()
         server.shutdown()
         logger.info("Userbot worker to'xtadi")

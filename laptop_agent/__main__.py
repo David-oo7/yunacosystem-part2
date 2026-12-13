@@ -47,11 +47,28 @@ def main() -> int:
     )
     logger.info("Agent ishga tushdi: %s (vosita: %s ta)", agent.url, len(agent.allowed))
     print(f"Agent ishga tushdi: {agent.url} | vosita: {len(agent.allowed)} ta")
+
+    # Tuzatuvchi: hodisalarni Supabase'dan o'qib, Freebuff/OpenCode bilan
+    # taklif tayyorlaydi. Sukut bo'yicha o'chiq (FIXER_ENABLED=0).
+    repair_worker = None
+    if config.fixer_enabled:
+        try:
+            from laptop_agent.repair import RepairWorker
+
+            repair_worker = RepairWorker()
+            repair_worker.start()
+        except Exception:  # noqa: BLE001 - tuzatuvchi agentni to'xtatmasin
+            logger.exception("Tuzatuvchini ishga tushirib bo'lmadi")
+    else:
+        logger.info("Tuzatuvchi o'chirilgan (FIXER_ENABLED=0)")
+
     try:
         asyncio.run(agent.run_forever())
     except KeyboardInterrupt:
         pass
     finally:
+        if repair_worker is not None:
+            repair_worker.stop()
         logger.info("Agent to'xtadi")
     return 0
 

@@ -78,6 +78,32 @@ services:
         value: "1"
       - key: USERBOT_PAUSE_MINUTES
         value: "15"
+      # --- Kuzatuv: userbot backend'ni tekshiradi (o'zini emas) ---
+      - key: WATCHDOG_ENABLED
+        value: "1"
+      - key: WATCHDOG_TARGETS
+        value: backend
+      - key: WATCHDOG_INTERVAL_SECONDS
+        value: "90"
+      - key: WATCHDOG_FAIL_THRESHOLD
+        value: "3"
+      - key: WATCHDOG_HEALTH_TIMEOUT_SECONDS
+        value: "60"
+      - key: WATCHDOG_AUTOFIX
+        value: "0"
+      - key: WATCHDOG_MAX_RESTARTS_PER_HOUR
+        value: "3"
+      - key: WATCHDOG_ALERT_COOLDOWN_MIN
+        value: "30"
+      - key: RENDER_SERVICE_ID_BACKEND
+        value: srv-dcdg9gs9v7es73bk5430
+      - key: RENDER_SERVICE_ID_USERBOT
+        value: srv-dc8s3i29lscs739n67vg
+      - key: RENDER_SERVICE_ID_CLOUD
+        value: srv-dceso37f3r2c73etkoh0
+      # Kalit faqat cloud Environment'ida (sync: false -> dashboard'da kiritiladi).
+      - key: RENDER_API_KEY
+        sync: false
 
   # --- ESKI (yuna-cloud ishga tushgach o'chiriladi) ---
   # Backend: Android/Windows mijozlar va userbot shu yerga murojaat qiladi.
@@ -111,6 +137,31 @@ services:
       - key: ALLOWED_USER_IDS
         sync: false
       - key: BACKEND_DEFAULT_USER_ID
+        sync: false
+      # --- Kuzatuv: backend userbot va yuna-cloud holatini tekshiradi ---
+      - key: WATCHDOG_ENABLED
+        value: "1"
+      - key: WATCHDOG_TARGETS
+        value: userbot,cloud
+      - key: WATCHDOG_INTERVAL_SECONDS
+        value: "90"
+      - key: WATCHDOG_FAIL_THRESHOLD
+        value: "3"
+      - key: WATCHDOG_HEALTH_TIMEOUT_SECONDS
+        value: "60"
+      - key: WATCHDOG_AUTOFIX
+        value: "0"
+      - key: WATCHDOG_MAX_RESTARTS_PER_HOUR
+        value: "3"
+      - key: WATCHDOG_ALERT_COOLDOWN_MIN
+        value: "30"
+      - key: RENDER_SERVICE_ID_BACKEND
+        value: srv-dcdg9gs9v7es73bk5430
+      - key: RENDER_SERVICE_ID_USERBOT
+        value: srv-dc8s3i29lscs739n67vg
+      - key: RENDER_SERVICE_ID_CLOUD
+        value: srv-dceso37f3r2c73etkoh0
+      - key: RENDER_API_KEY
         sync: false
 
   # --- ESKI: userbot: Telegram polling + lease orqali lokal bot bilan navbat ---

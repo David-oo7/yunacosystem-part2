@@ -79,3 +79,16 @@ max_tool_rounds: 6
 tool_timeout_seconds: 90
 llm_max_retries: 3
 incoming_files_dir: ~/Desktop/AI-incoming
+
+# Kuzatuv (cloud xizmatlarida; env ustuvor). WATCHDOG_TARGETS:
+#   userbot xizmatida -> backend     backend xizmatida -> userbot
+watchdog:
+  enabled: false          # WATCHDOG_ENABLED=1 cloud'da yoqiladi
+  targets: ""
+  autofix: false          # avtomatik restart (3-etapdan keyin)
+
+# Tuzatuvchi agent (faqat laptopda; FIXER_ENABLED=1 bilan yoqiladi)
+fixer:
+  enabled: false
+  primary: freebuff
+  fallback: opencode
