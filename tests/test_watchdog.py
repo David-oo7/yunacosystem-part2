@@ -18,6 +18,9 @@ class FakeAPI:
     def service(self, service_id):
         return {"id": service_id, "suspended": self.suspended_value}
 
+    def suspended(self, service_id):
+        return bool(self.suspended_value)
+
     def latest_deploy(self, service_id):
         self.deploys_checked += 1
         return {"status": "live"}
