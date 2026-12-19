@@ -157,11 +157,11 @@ def root_of(path: Path) -> Path | None:
     return None
 
 
-def resolve_in_roots(raw: str, base: Path | None = None) -> Path | None:
-    """Foydalanuvchi yozgan yo'lni oq ro'yxat ichida resolve qiladi.
+def resolve_any(raw: str, base: Path | None = None) -> Path | None:
+    """Foydalanuvchi yozgan yo'lni cheklovsiz resolve qiladi (/cd uchun).
 
-    `..` va symlink'lar `resolve()` bilan yechiladi; natija ruxsat etilgan
-    papkalardan tashqarida bo'lsa None qaytadi (rejaning 3.2-bandi).
+    `..` va symlink'lar `resolve()` bilan yechiladi; natija diskdagi
+    istalgan papka bo'lishi mumkin.
     """
     raw = (raw or "").strip().strip('"')
     if not raw:
@@ -170,8 +170,19 @@ def resolve_in_roots(raw: str, base: Path | None = None) -> Path | None:
     if not path.is_absolute():
         path = (base or Path.cwd()) / path
     try:
-        resolved = path.resolve()
+        return path.resolve()
     except OSError:
+        return None
+
+
+def resolve_in_roots(raw: str, base: Path | None = None) -> Path | None:
+    """Foydalanuvchi yozgan yo'lni oq ro'yxat ichida resolve qiladi.
+
+    `..` va symlink'lar `resolve()` bilan yechiladi; natija ruxsat etilgan
+    papkalardan tashqarida bo'lsa None qaytadi (rejaning 3.2-bandi).
+    """
+    resolved = resolve_any(raw, base)
+    if resolved is None:
         return None
     return resolved if root_of(resolved) is not None else None
 
@@ -218,7 +229,8 @@ def human_size(size: int) -> str:
 def _cwd(user_id: int) -> Path:
     state = _STATE.setdefault(user_id, {})
     cwd = state.get("cwd")
-    if isinstance(cwd, Path) and cwd.is_dir() and root_of(cwd) is not None:
+    # /cd bilan istalgan papkaga kirilgan bo'lsa, shu papka saqlanadi.
+    if isinstance(cwd, Path) and cwd.is_dir():
         return cwd
     roots = configured_roots()
     cwd = roots[0] if roots else Path.home()
@@ -351,9 +363,11 @@ async def cd_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw = " ".join(context.args or []).strip()
 
     if not raw:
-        # Argument yo'q - ildiz papkaga qaytamiz.
-        root = root_of(cwd)
-        if root is None:
+        # Argument yo'q - ildiz papkaga qaytamiz (tashqarida bo'lsak - uy
+        # papkasi yoki birinchi ochiq papka).
+        roots = configured_roots()
+        root = root_of(cwd) or (roots[0] if roots else Path.home())
+        if not root.is_dir():
             await update.message.reply_text("⚠️ Ildiz papka topilmadi.", parse_mode=None)
             return
         _set_cwd(user_id, root)
@@ -366,11 +380,11 @@ async def cd_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(format_listing(root, entries, 1), parse_mode=None)
         return
 
-    target = _number_from_state(user_id, raw) or resolve_in_roots(raw, base=cwd)
+    # /cd har qanday papkaga kiradi (FILE_ROOTS cheklovi yo'q).
+    target = _number_from_state(user_id, raw) or resolve_any(raw, base=cwd)
     if target is None:
         await update.message.reply_text(
-            "❌ Ruxsat yo'q: bu yo'l ochiq papkalar ichida emas.\n"
-            f"Ochiq papkalar: {', '.join(str(r) for r in configured_roots())}",
+            "❌ Yo'lni tushunmadim. Masalan: /cd .. yoki /cd C:\\Users",
             parse_mode=None,
         )
         return

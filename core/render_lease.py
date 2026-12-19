@@ -5,9 +5,10 @@ ruxsat etiladi. Ikki nusxa poll qilsa Telegram `Conflict` qaytaradi.
 
 Shu modul lokal bot ishga tushganda Render worker'ga lease (ijara) yuboradi:
   - Render bot polling'ni to'xtatadi va kutadi;
-  - lokal bot heartbeat yuborib turadi (har 30 soniya, lease 120 soniya);
-  - lokal bot yopilsa yoki yiqilsa heartbeat to'xtaydi, lease tugaydi va
-    Render bot o'zi qayta ishlaydi.
+  - lokal bot heartbeat yuborib turadi (har 4 soniya, lease 15 soniya);
+  - lokal bot normal yopilsa darhol `resume` yuboriladi;
+  - majburiy to'xtasa (kill/crash) heartbeat to'xtaydi, lease 15 soniyada
+    tugaydi va Render bot o'zi qayta ishlaydi.
 
 Sozlash (lokal `.env`):
     RENDER_BOT_URL=https://yuna-userbot.onrender.com
@@ -26,9 +27,9 @@ import time
 logger = logging.getLogger(__name__)
 
 DEFAULT_URL = "https://yuna-userbot.onrender.com"
-DEFAULT_TTL = 120
-HEARTBEAT_SECONDS = 30
-REQUEST_TIMEOUT = 10.0
+DEFAULT_TTL = 15
+HEARTBEAT_SECONDS = 4
+REQUEST_TIMEOUT = 5.0
 # Lease qabul qilingandan keyin Render polling'ni to'xtatishini kutamiz.
 # Render har 5 soniyada tekshiradi; 6 soniya "Conflict"siz start uchun yetadi.
 SETTLE_SECONDS = 6

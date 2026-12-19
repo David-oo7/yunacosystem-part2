@@ -53,7 +53,8 @@ logger = logging.getLogger(__name__)
 # /control/pause ga heartbeat yuboradi, lease tugagach polling o'zi qaytadi.
 _LEASE_LOCK = threading.Lock()
 _LEASE_UNTIL = 0.0
-LEASE_DEFAULT_SECONDS = 120
+LEASE_DEFAULT_SECONDS = 15
+LEASE_CHECK_SECONDS = 1.0
 
 
 def _set_lease(ttl_seconds: int) -> float:
@@ -187,9 +188,9 @@ def start_health_server() -> ThreadingHTTPServer:
 def start_keepalive_loop(url: str, interval: int = 600) -> None:
     """Render free rejimi 15 daqiqa kiruvchi trafik bo'lmasa jarayonni to'xtatadi.
 
-    Bunda bot uxlab qoladi va kelgan xabarlar `drop_pending_updates` bilan
-    yo'qoladi. Shu thread o'zining public `/health` manzilini muntazam
-    chaqirib, servisni doim uyg'oq ushlab turadi (tashqi UptimeRobot shart emas).
+    Bunda bot uxlab qoladi va kelgan xabarlarga javob kechikadi. Shu thread
+    o'zining public `/health` manzilini muntazam chaqirib, servisni doim
+    uyg'oq ushlab turadi (tashqi UptimeRobot shart emas).
     """
 
     def _loop() -> None:
@@ -327,14 +328,16 @@ async def _serve() -> None:
                     logger.info("Lokal bot faol - Render bot polling to'xtatildi")
             elif not polling:
                 try:
-                    await updater.start_polling(drop_pending_updates=True)
+                    # Kutilayotgan xabarlar yo'qolmasin: lokal bot to'xtagan
+                    # paytda yozilgan xabarlar ham keyin javob olishi kerak.
+                    await updater.start_polling(drop_pending_updates=False)
                     polling = True
                     logger.info("Render bot polling boshlandi")
                 except Exception:  # noqa: BLE001 - 15s dan keyin qayta urinamiz
                     logger.exception("Polling'ni boshlab bo'lmadi - 15s dan keyin qayta")
                     await asyncio.sleep(15)
                     continue
-            await asyncio.sleep(5)
+            await asyncio.sleep(LEASE_CHECK_SECONDS)
     finally:
         if polling:
             try:

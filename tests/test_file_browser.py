@@ -104,6 +104,41 @@ class FileBrowserTest(unittest.TestCase):
         docs = fb._entries(self.root / "docs")
         self.assertIn("📄 report.txt", fb.format_listing(self.root / "docs", docs, 1))
 
+    # ---- /cd: istalgan papkaga kirish ----
+    def _run_cd(self, args):
+        update = MagicMock()
+        update.effective_user.id = 1
+        update.message.reply_text = AsyncMock()
+        context = MagicMock()
+        context.args = args
+        with patch.object(fb, "owner_allowed", return_value=True):
+            asyncio.run(fb.cd_command(update, context))
+        return update
+
+    def test_cd_allows_folder_outside_roots(self):
+        outside = self.root.parent
+        update = self._run_cd([str(outside)])
+        self.assertEqual(fb._STATE[1]["cwd"], outside)
+        text = update.message.reply_text.await_args.args[0]
+        self.assertNotIn("Ruxsat yo'q", text)
+
+    def test_cd_dotdot_from_root_goes_outside(self):
+        fb._STATE[1] = {"cwd": self.root, "entries": fb._entries(self.root)}
+        update = self._run_cd([".."])
+        self.assertEqual(fb._STATE[1]["cwd"], self.root.parent)
+        text = update.message.reply_text.await_args.args[0]
+        self.assertNotIn("Ruxsat yo'q", text)
+
+    def test_cwd_keeps_outside_folder(self):
+        fb._STATE[1] = {"cwd": self.root.parent, "entries": []}
+        self.assertEqual(fb._cwd(1), self.root.parent)
+
+    def test_cd_still_blocks_secret_folder(self):
+        fb._STATE[1] = {"cwd": self.root, "entries": []}
+        update = self._run_cd([".ssh"])
+        text = update.message.reply_text.await_args.args[0]
+        self.assertIn("maxfiy", text)
+
     # ---- /get: sirli fayl va tashqi yo'l ----
     def _run_get(self, args):
         update = MagicMock()
