@@ -95,6 +95,26 @@ class TestTransientErrorFilter(unittest.TestCase):
         for err in (ValueError("bodd"), KeyError("x"), RuntimeError("hub"), None):
             self.assertFalse(th.is_transient_error(err))
 
+    def test_bad_request_is_not_transient(self):
+        """BadRequest NetworkError'dan meros oladi, lekin tarmoq xatosi emas."""
+        from telegram.error import BadRequest
+        th = self._handler_mod()
+        self.assertFalse(
+            th.is_transient_error(BadRequest("Can't parse entities"))
+        )
+
+    def test_model_label_has_no_markdown_underscore(self):
+        """Yuna_backend nomi Markdown xabarini buzmasligi kerak."""
+        th = self._handler_mod()
+        original = th.config.active_provider
+        try:
+            th.config.active_provider = "yuna_backend"
+            label = th._model_label()
+        finally:
+            th.config.active_provider = original
+        head = label.split("(", 1)[0]
+        self.assertNotIn("_", head, label)
+
     def test_httpx_transport_error_is_transient(self):
         th = self._handler_mod()
         try:

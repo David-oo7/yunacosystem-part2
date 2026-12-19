@@ -15,7 +15,7 @@ from telegram import (
     ReplyKeyboardMarkup,
     KeyboardButton,
 )
-from telegram.error import Conflict, NetworkError, RetryAfter, TimedOut
+from telegram.error import BadRequest, Conflict, NetworkError, RetryAfter, TimedOut
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -95,7 +95,9 @@ def _model_label() -> str:
         model = config.groq_model
     else:
         model = config.openrouter_model
-    return f"{provider.capitalize()} (`{model}`)"
+    # Legacy Markdown'da "_" italic boshlaydi: "yuna_backend" xabarni buzadi.
+    # Nomni bo'sh joy bilan ko'rsatamiz (kod ichidagi model xavfsiz).
+    return f"{provider.replace('_', ' ').capitalize()} (`{model}`)"
 
 
 def _apps_keyboard() -> InlineKeyboardMarkup:
@@ -239,7 +241,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"Buni .env faylidagi ALLOWED_USER_IDS ga qo'shing."
         )
         return
-    await update.message.reply_text(
+    await _send_text(
+        update.message,
         "Salom, Doston! Men sening shaxsiy AI agentingman 🤖\n\n"
         "Men bilan **oddiygina yoz** — buyruq shart emas.\n"
         "Masalan:\n"
@@ -261,7 +264,8 @@ async def menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     if not _allowed(user_id):
         return
-    await update.message.reply_text(
+    await _send_text(
+        update.message,
         f"⚙️ **Sozlamalar**\n"
         f"Model: {_model_label()}\n\n"
         f"Ovozli javob o'chirilgan. Faqat matn orqali yozing.\n\n"
@@ -316,7 +320,8 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         server_status = userbot_menu.status_text()
     except Exception:  # noqa: BLE001 - holat olinmasa bot yiqilmasin
         logger.exception("Server holatini olib bo'lmadi")
-    await update.message.reply_text(
+    await _send_text(
+        update.message,
         f"ℹ️ **Agent holati**\n\n"
         f"• Model: {_model_label()}\n"
         f"• Ovozli javob: o'chiq\n\n{server_status}",
@@ -1338,6 +1343,11 @@ def is_transient_error(err: BaseException | None) -> bool:
     """Xatoda faqat aloqa/tarmoq muammosi bo'lsa True (bug bo'lsa False)."""
     if err is None:
         return False
+    # PTB'da BadRequest NetworkError'dan meros oladi, lekin bu tarmoq xatosi
+    # emas: Telegram so'rovni rad etdi (masalan, Markdown formati buzuq).
+    # Buni "aloqa uzildi" deb yashirmaslik kerak.
+    if isinstance(err, BadRequest):
+        return False
     return isinstance(err, _transient_types())
 
 
@@ -1352,6 +1362,9 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     """
     err = getattr(context, "error", None)
     global _last_transient_at
+    if isinstance(err, BadRequest):
+        logger.warning("Telegram so'rovni rad etdi (BadRequest): %s", str(err)[:200])
+        return
     if is_transient_error(err):
         now = time.time()
         if now - _last_transient_at >= TRANSIENT_LOG_GAP:
