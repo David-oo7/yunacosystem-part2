@@ -22,9 +22,16 @@ _DIR = BASE_DIR / "companion_desktop"
 LOCK_PATH = _DIR / ".lock_request"
 UNLOCK_PATH = _DIR / ".unlock_request"
 ALIVE_PATH = _DIR / ".companion_alive"
+# Kompanion qulf ekrani ochiqligini bildiruvchi belgi (bot buyruqlarni to'xtatadi).
+LOCKED_PATH = _DIR / ".companion_locked"
 # Kompanion har 5 soniyada "tirik" belgisini yozadi; 20 soniyadan eski bo'lsa
 # u ishlamayapti deb hisoblanadi.
 ALIVE_MAX_AGE = 20.0
+LOCKED_MAX_AGE = 20.0
+LOCKED_MESSAGE = (
+    "🔒 Ekran qulfda. Avval kompanion qulfini parol bilan oching, "
+    "keyin buyruq yuboring. Ochish: /unlock"
+)
 
 # So'rov shu soniyadan keyin eskiradi (eski fayl tasodifan ishlamasin).
 TTL_SECONDS = 90
@@ -123,6 +130,98 @@ def companion_alive(max_age: float = ALIVE_MAX_AGE) -> bool:
         return time.time() - ALIVE_PATH.stat().st_mtime <= max_age
     except OSError:
         return False
+
+
+def _pid_alive(pid: int) -> bool:
+    """PID tirikmi? Windows'da os.kill(pid, 0) xavfli - OpenProcess ishlatamiz."""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            # HANDLE 64-bit tizimda 64-bit; turlarni aniq belgilamasak,
+            # ctypes standart c_int ishlatib qiymatni kesib qo'yadi.
+            kernel32.OpenProcess.argtypes = [
+                wintypes.DWORD,
+                wintypes.BOOL,
+                wintypes.DWORD,
+            ]
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.GetExitCodeProcess.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+
+            handle = kernel32.OpenProcess(0x1000, False, int(pid))  # QUERY_LIMITED
+            if not handle:
+                return False
+            try:
+                code = wintypes.DWORD()
+                ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+                return bool(ok) and code.value == 259  # STILL_ACTIVE
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def screen_locked() -> bool:
+    """Kompanion qulf ekrani hozir ochiqmi?
+
+    Belgi ichida qulf ekrani jarayonining PID'i bor. Jarayon majburiy yopilsa
+    (kill/crash), PID tirik emas - qulf darhol yo'q hisoblanadi.
+    """
+    try:
+        raw = LOCKED_PATH.read_text(encoding="ascii").strip()
+        age = time.time() - LOCKED_PATH.stat().st_mtime
+    except (OSError, UnicodeDecodeError):
+        return False
+    pid_text = raw.split(":", 1)[0]
+    if pid_text.isdigit():
+        if _pid_alive(int(pid_text)):
+            return True
+        # Jarayon o'lgan - eski belgini tozalaymiz.
+        set_screen_locked(False)
+        return False
+    # PID'siz eski format: faqat yangi bo'lsa qulf bor deb hisoblaymiz.
+    return age <= LOCKED_MAX_AGE and companion_alive()
+
+
+def set_screen_locked(locked: bool) -> None:
+    """Qulf ekrani holatini belgilaydi (companion tomoni)."""
+    try:
+        if locked:
+            LOCKED_PATH.parent.mkdir(parents=True, exist_ok=True)
+            LOCKED_PATH.write_text(
+                f"{os.getpid()}:{int(time.time())}", encoding="ascii"
+            )
+        else:
+            LOCKED_PATH.unlink()
+    except OSError:
+        pass
+
+
+def heartbeat_screen_lock() -> None:
+    """Qulf ekrani ochiqligi belgisining vaqtini yangilaydi."""
+    try:
+        os.utime(LOCKED_PATH, None)
+    except OSError:
+        pass
 
 
 def lock_project() -> str:

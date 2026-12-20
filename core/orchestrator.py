@@ -435,6 +435,11 @@ def _handle_local(text: str, user_id: int) -> AgentResult | None:
 
 
 def process_message(user_id: int, text: str, origin: str = "telegram") -> AgentResult:
+    # Kompanion ekran qulfi ochiq bo'lsa, hech qanday buyruq bajarilmaydi.
+    from core import lock_request
+
+    if lock_request.screen_locked():
+        return AgentResult(text=lock_request.LOCKED_MESSAGE)
     db.add_message(user_id, "user", text)
 
     # 1) Lokal javoblar (matn normallashtirish + intent + action).

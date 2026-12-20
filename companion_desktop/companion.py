@@ -3109,6 +3109,10 @@ class LockScreen(QWidget):
         self._remote_timer.timeout.connect(self._check_remote_unlock)
         self._remote_timer.start(1000)
 
+        # Bot shu belgi orqali ekran qulfda ekanini biladi va buyruqlarni
+        # qulf ochilmaguncha bajarmaydi.
+        lock_request.set_screen_locked(True)
+
         # Video fon'ni ko'rsatilgandan keyin boshlaymiz (o'lcham tayyor bo'lsin).
         if self._video is not None:
             QTimer.singleShot(0, self._setup_player)
@@ -3373,6 +3377,7 @@ class LockScreen(QWidget):
     def _check_remote_unlock(self):
         """Tiriklik belgisi + bot yozgan masofadan ochish so'rovi."""
         lock_request.heartbeat()
+        lock_request.heartbeat_screen_lock()
         if lock_request.consume_unlock_request():
             self._remote_timer.stop()
             self._unlock("🔓 Telegram orqali ochildi.")
@@ -3381,6 +3386,7 @@ class LockScreen(QWidget):
     def _unlock(self, msg):
         self.unlocked = True
         self._result = True
+        lock_request.set_screen_locked(False)
         self._clock_timer.stop()
         self._remote_timer.stop()
         self._show_status(msg)

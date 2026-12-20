@@ -18,10 +18,12 @@ from telegram import (
 from telegram.error import BadRequest, Conflict, NetworkError, RetryAfter, TimedOut
 from telegram.ext import (
     Application,
+    ApplicationHandlerStop,
     CommandHandler,
     MessageHandler,
     CallbackQueryHandler,
     ContextTypes,
+    TypeHandler,
     filters,
 )
 
@@ -1440,6 +1442,39 @@ async def _post_init(application: Application) -> None:
     await _start_userbot(application)
 
 
+async def _locked_gate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Kompanion ekran qulfi ochiq bo'lsa barcha buyruqlarni to'xtatadi.
+
+    Faqat qulfni ochish oqimi (/unlock, «qulfni och» va uning paroli) o'tadi.
+    """
+    if not lock_request.screen_locked():
+        return
+    message = getattr(update, "message", None)
+    if message is not None:
+        text = (message.text or "").strip().lower()
+        if (
+            text.startswith("/unlock")
+            or text.rstrip("!.") in UNLOCK_WORDS
+            or (context.user_data or {}).get(_PENDING_UNLOCK_KEY)
+        ):
+            return
+    query = getattr(update, "callback_query", None)
+    if query is not None:
+        try:
+            await query.answer("🔒 Ekran qulfda", show_alert=False)
+        except Exception:
+            pass
+    target = update.effective_message
+    if target is not None:
+        try:
+            await target.reply_text(
+                lock_request.LOCKED_MESSAGE, reply_markup=MAIN_KEYBOARD
+            )
+        except Exception:
+            pass
+    raise ApplicationHandlerStop
+
+
 def build_app() -> Application:
     # Ma'lumotlar bazasini bir marta tayyorlaymiz (jadvallar, indeks, WAL)
     memory_db.init_db()
@@ -1451,6 +1486,7 @@ def build_app() -> Application:
         .post_init(_post_init)
         .build()
     )
+    app.add_handler(TypeHandler(Update, _locked_gate), group=-1)
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("menu", menu_command))
     app.add_handler(CommandHandler("screenshot", screenshot_command))
