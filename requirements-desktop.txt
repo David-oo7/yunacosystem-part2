@@ -1,5 +1,5 @@
 # Ish stoli ilovalari uchun: `companion_desktop/companion.py` (PySide6 yon
-dastur, kamera/yuz/ovoz qulfi) va `tools/`dagi lokal ovoz-yuz funksiyalari.
+# dastur, kamera/yuz/ovoz qulfi) va `tools/`dagi lokal ovoz-yuz funksiyalari.
 # Oddiy Telegram bot (main.py) uchun bular SHART EMAS - shuning uchun
 # asosiy requirements.txt dan ajratilgan.
 #
