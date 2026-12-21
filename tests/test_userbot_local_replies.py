@@ -328,6 +328,14 @@ class BankAndQualityTestCase(BaseCase):
     def test_unknown_intent_for_random_text(self):
         self.assertEqual(intents.match_intent("qwerty tushunarsiz matn")[0], "unknown")
 
+    def test_menu_status_text(self):
+        from bot import userbot_menu
+
+        text = userbot_menu._local_text()
+        self.assertIn("Lokal javoblar", text)
+        self.assertIn("Rejim: AI", text)
+        self.assertIn("Yoqilgan: ha", text)
+
 
 class LocalAlertTestCase(BaseCase):
     def test_owner_alert_at_most_once_per_hour(self):

@@ -176,3 +176,19 @@ def get_local_reply(
     if reply is not None:
         return reply
     return LocalReply("hold", guard.hold_text(peer_id, lang), "unknown")
+
+
+def status_text() -> str:
+    """Menyu uchun qisqa holat matni."""
+    info = state.snapshot()
+    mode = "Lokal (zaxira)" if info["reply_mode"] == state.MODE_LOCAL else "AI"
+    lines = [
+        "🧩 Lokal javoblar",
+        f"Rejim: {mode}",
+        f"Ketma-ket AI xatolari: {info['ai_fail_count']}",
+    ]
+    if info["last_ai_error"]:
+        lines.append(f"Oxirgi xato: {info['last_ai_error'][:120]}")
+    enabled_text = "ha" if state.enabled() else "yo'q"
+    lines.append(f"Yoqilgan: {enabled_text}")
+    return "\n".join(lines)
