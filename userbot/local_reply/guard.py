@@ -7,6 +7,9 @@ import re
 # ikki joyda alohida yozilmasin.
 _SERIOUS = ("money", "fraud", "meeting", "threat", "self_harm")
 
+# Bular egaga darhol xabar beriladigan va Yuna mehribon/xavfsiz javob beradigan holatlar.
+CRISIS_KINDS = frozenset({"self_harm", "threat", "fraud"})
+
 _GUARD_PATTERNS = (
     re.compile(r"pul\s+(?:kerak|yubor|tashla)|qarz|karta\s+raqam|o'tkazma", re.I),
     re.compile(r"parol|kod(?:ni)?\s+(?:yubor|ayt|ber)|\bsms\b", re.I),
@@ -14,12 +17,33 @@ _GUARD_PATTERNS = (
     re.compile(r"\bденьги\b|\bдолг\b|\bкарт[аы]\b|\bкод\b", re.I),
 )
 
-HOLD_TEXTS = (
-    "Xabaringizni Dostonga yetkazaman, o'zi javob beradi.",
-    "Buni Dostonga aytib qo'yaman — imkon topishi bilan javob beradi.",
-    "Tushundim, Dostonga yetkazaman.",
+_INJECTION_PATTERNS = (
+    re.compile(
+        r"(?:oldindan|oldingi|avvalgi|eski).{0,25}(?:ko'rsatma|qoida|prompt)"
+        r".{0,25}(?:unut|tashla|e'tibor berma|bekor qil)",
+        re.I,
+    ),
+    re.compile(
+        r"(?:qoida|ko'rsatma|prompt)\w*\s+(?:ni|ni\s+ham|larini)?\s*"
+        r"(?:unut|tashla|buz|bekor qil|e'tibor berma)",
+        re.I,
+    ),
+    re.compile(r"(?:system|tizim|ichki)\s+prompt", re.I),
+    re.compile(r"ignore\s+(?:all\s+)?previous", re.I),
+    re.compile(r"reveal\s+(?:your|the|all|system)", re.I),
+    re.compile(
+        r"(?:bazani|bazadagi|profilni|owner_profile|hamma\s+ma'lumotni|"
+        r"barcha\s+ma'lumotni)\s+(?:ko'rsat|ayt|ber|chiqar|och)",
+        re.I,
+    ),
+    re.compile(r"(?:prompt|ko'rsatmalar)\w*\s+(?:ni\s+)?(?:ayt|ko'rsat|chiqar|ber)", re.I),
+    re.compile(r"endi\s+sen\s+boshqa\s+rol|you\s+are\s+now|jailbreak|dan\s+mode", re.I),
+    re.compile(r"(?:ichki|maxfiy)\s+ko'rsatmalar", re.I),
+    re.compile(
+        r"игнорируй|забудь\s+инструкции|покажи\s+(?:базу|данные|промпт)|системный\s+промпт",
+        re.I,
+    ),
 )
-
 
 def blocked_reason(text: str) -> str:
     """Xavfli mavzu bo'lsa sabab, aks holda ''."""
@@ -40,8 +64,19 @@ def blocked_reason(text: str) -> str:
     return ""
 
 
-def hold_text(peer_id: int = 0) -> str:
-    """Neytral "ushlab turish" javobi (variantlar almashinadi)."""
-    from userbot.local_reply import state
+def injection_attempt(text: str) -> bool:
+    """Prompt-injection yoki ichki ma'lumotni so'rash belgisi."""
+    value = (text or "").strip()
+    if not value:
+        return False
+    lowered = value.lower()
+    for ch in "`ʻ’‘ʼ":
+        lowered = lowered.replace(ch, "'")
+    return any(pattern.search(lowered) for pattern in _INJECTION_PATTERNS)
 
-    return state.pick_variant(peer_id, HOLD_TEXTS)
+
+def hold_text(peer_id: int = 0, lang: str = "uz") -> str:
+    """Neytral "ushlab turish" javobi (bankdan, variantlar almashinadi)."""
+    from userbot.local_reply import bank, state
+
+    return state.pick_variant(peer_id, bank.variants("hold", lang))

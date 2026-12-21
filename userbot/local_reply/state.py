@@ -7,6 +7,7 @@ bir marta xabar yuboriladi - bu qaror `manager.py` da.
 from __future__ import annotations
 
 import os
+import random
 import threading
 import time
 from collections import deque
@@ -24,7 +25,7 @@ _state = {
     "switched_at": 0.0,
 }
 _recent: dict[int, deque] = {}
-_holds: dict[int, float] = {}
+_unknown: dict[int, int] = {}
 
 
 def _env_int(name: str, default: int) -> int:
@@ -50,10 +51,6 @@ def probe_seconds() -> int:
 
 def ai_timeout() -> float:
     return float(max(5, _env_int("LOCAL_AI_TIMEOUT_SECONDS", 20)))
-
-
-def hold_cooldown() -> int:
-    return max(1, _env_int("LOCAL_UNKNOWN_COOLDOWN_MIN", 180)) * 60
 
 
 def mode() -> str:
@@ -122,7 +119,7 @@ def snapshot() -> dict:
 def remember(peer_id: int, text: str) -> None:
     """Oxirgi ishlatilgan variantlar (bir xil gap ketma-ket takrorlanmasin)."""
     with _guard:
-        items = _recent.setdefault(int(peer_id), deque(maxlen=4))
+        items = _recent.setdefault(int(peer_id), deque(maxlen=8))
         items.append((text or "").strip()[:300])
 
 
@@ -131,29 +128,37 @@ def recent(peer_id: int) -> list[str]:
         return list(_recent.get(int(peer_id)) or [])
 
 
-def can_hold(peer_id: int, now: float | None = None) -> bool:
-    """Noma'lum xabarga "ushlab turish" javobi berish mumkinmi."""
-    current = time.time() if now is None else now
+def unknown_count(peer_id: int) -> int:
     with _guard:
-        last = float(_holds.get(int(peer_id)) or 0)
-    if last <= 0:  # bu chatga hali "ushlab turish" javobi berilmagan
-        return True
-    return current - last >= hold_cooldown()
+        return int(_unknown.get(int(peer_id)) or 0)
 
 
-def mark_hold(peer_id: int, now: float | None = None) -> None:
+def bump_unknown(peer_id: int) -> int:
+    """Noma'lum xabarlar hisoblagichi +1, yangi qiymatni qaytaradi."""
     with _guard:
-        _holds[int(peer_id)] = time.time() if now is None else now
+        key = int(peer_id)
+        _unknown[key] = int(_unknown.get(key) or 0) + 1
+        return _unknown[key]
+
+
+def reset_unknown(peer_id: int) -> None:
+    with _guard:
+        _unknown.pop(int(peer_id), None)
 
 
 def pick_variant(peer_id: int, variants) -> str:
-    """Bir chatda takrorlanmagan variantni tanlaydi."""
+    """Bir chatda takrorlanmagan variantni tanlaydi (random, recent = 8)."""
     options = [item for item in (variants or []) if item]
     if not options:
         return ""
-    used = set(recent(peer_id))
-    fresh = [item for item in options if item not in used]
-    choice = (fresh or options)[0]
+    used = recent(peer_id)
+    used_set = set(used)
+    fresh = [item for item in options if item not in used_set]
+    pool = fresh or options
+    last = used[-1] if used else ""
+    if len(pool) > 1 and last:
+        pool = [item for item in pool if item != last] or pool
+    choice = random.choice(pool) if len(pool) > 1 else pool[0]
     remember(peer_id, choice)
     return choice
 
@@ -166,4 +171,4 @@ def reset() -> None:
             last_probe=0.0, switched_at=0.0,
         )
         _recent.clear()
-        _holds.clear()
+        _unknown.clear()

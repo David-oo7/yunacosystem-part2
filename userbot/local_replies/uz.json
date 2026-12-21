@@ -1,48 +1,215 @@
 {
   "greeting": [
-    "Salom! Men Yunaman, Dostonning yordamchisiman. Eshitaman sizni.",
-    "Assalomu alaykum! Yuna — Dostonning yordamchisi. Eshitaman.",
-    "Salom! Doston hozir javob bera olmayapti, men eshitaman sizni.",
-    "Assalomu alaykum. Dostonga xabar bo'lsa, yozib qoldiring."
+    "Salom! Men Yunaman, Dostonning yordamchisiman. Eshitaman {sizni}.",
+    "Assalomu alaykum! Yuna — Dostonning yordamchisi. Eshitaman {sizni}.",
+    "Salom! Doston hozir javob bera olmayapti, men eshitaman {sizni}.",
+    "Assalomu alaykum. Dostonga xabar bo'lsa, yozib qoldiring.",
+    "Salom! Yuna eshitmoqda. Dostonga nima yetkazay?",
+    "Assalomu alaykum! Men Yunaman. {sizga} qanday yordam beray?",
+    "Salom! Men Dostonning yordamchisiman. Xabaringizni yozing.",
+    "Assalomu alaykum, men Yuna. Dostonga xabar qoldirmoqchimisiz?",
+    "Salom! Doston band bo'lsa, men javob beraman.",
+    "Assalomu alaykum! Eshitaman {sizni}. Dostonga nima yetkazay?",
+    "Salom! Yuna shu yerda. {sizga} qanday yordam beray?",
+    "Assalomu alaykum! Doston hozir band, xabaringizni qabul qilaman.",
+    "Salom! Men Yunaman — Dostonning yordamchisi. Yozing, eshitaman."
+  ],
+  "greeting_morning": [
+    "Xayrli tong! Men Yunaman, Dostonning yordamchisiman.",
+    "Xayrli tong! Yuna eshitmoqda. Dostonga nima yetkazay?",
+    "Xayrli tong! Doston hozir javob bera olmayapti, xabarni qabul qilaman.",
+    "Xayrli tong! {sizga} qanday yordam beray?"
+  ],
+  "greeting_day": [
+    "Xayrli kun! Men Yunaman, Dostonning yordamchisiman.",
+    "Xayrli kun! Yuna eshitmoqda. Dostonga nima yetkazay?",
+    "Xayrli kun! Doston band bo'lsa, xabaringizni qabul qilaman.",
+    "Xayrli kun! {sizga} qanday yordam beray?"
+  ],
+  "greeting_evening": [
+    "Xayrli kech! Men Yunaman, Dostonning yordamchisiman.",
+    "Xayrli kech! Yuna eshitmoqda. Dostonga nima yetkazay?",
+    "Xayrli kech! Doston hozir javob bera olmayapti, xabarni qoldiring.",
+    "Xayrli kech! {sizga} qanday yordam beray?"
+  ],
+  "greeting_night": [
+    "Xayrli tun! Men Yunaman, Dostonning yordamchisiman.",
+    "Xayrli tun! Yuna eshitmoqda. Dostonga xabar qoldiring.",
+    "Xayrli tun! Doston hozir javob bera olmayapti, xabarni qabul qilaman.",
+    "Xayrli tun! {sizga} qanday yordam beray?"
+  ],
+  "alo": [
+    "Labbay, eshitaman. Dostonga nima yetkazay?",
+    "Alo, eshitaman {sizni}. Gapiring.",
+    "Ha, eshitaman. {sizga} qanday yordam beray?",
+    "Labbay! Dostonga xabar bo'lsa, yozing.",
+    "Eshitaman {sizni}. Nima yetkazay?",
+    "Alo! Yuna shu yerda. Xabaringizni yozing.",
+    "Ha, men eshityapman. Dostonga nima aytay?",
+    "Labbay, Yuna eshitmoqda."
   ],
   "wellbeing": [
-    "Yaxshi, rahmat. O'zingiz qandaysiz?",
-    "Rahmat, hammasi joyida. Sizda qanday?",
-    "Yaxshi, ishlar davom etyapti. Sizda nima gap?"
+    "Yaxshi, rahmat. {o'zingiz} {qandaysiz}?",
+    "Rahmat, hammasi joyida. {sizda} qanday?",
+    "Yaxshi, ishlar davom etyapti. {siz} {qandaysiz}?",
+    "Rahmat, yaxshiman. {siz} {yaxshimisiz}?",
+    "Hammasi joyida, rahmat. {sizning} kuningiz qanday o'tyapti?",
+    "Yaxshi, rahmat. {siz} {qandaysiz}?",
+    "Ishlar yaxshi, rahmat. {sizda} ishlar qalay?",
+    "Rahmat, o'zimni yaxshi his qilyapman. {o'zingiz} {qandaysiz}?",
+    "Yaxshi, rahmat. Bugun {sizning} kayfiyatingiz qanday?",
+    "Hammasi yaxshi. {siz} {qandaysiz}?"
   ],
   "whatdoing": [
-    "Dostonning xabarlarini kuzatyapman. Sizga qanday yordam beray?",
+    "Dostonning xabarlarini kuzatyapman. {sizga} qanday yordam beray?",
     "Hozir xabarlarni ko'rib chiqyapman. Nima yetkazay?",
-    "Ish bilan bandman. Xabaringizni yozsangiz, yetkazaman."
+    "Ish bilan bandman. Xabaringizni yozsangiz, yetkazaman.",
+    "Dostonga boradigan xabarlarni qabul qilyapman. Sizda nima bor?",
+    "Yuna ishlayapti: xabarlarni kuzatib turaman. {sizga} yordam kerakmi?",
+    "Xabarlarni tartibga solib turaman. Dostonga nima deyishimni yozing.",
+    "Doston yorlig'ida ishlayapman. {sizning} xabaringizni qabul qilaman.",
+    "Hozir xabarlar bilan shug'ullanyapman. Nima yozmoqchisiz?"
   ],
   "thanks": [
     "Arzimaydi!",
     "Marhamat.",
-    "Arzimaydi, xush kelibsiz."
+    "Arzimaydi, xush kelibsiz.",
+    "Sog' bo'ling!",
+    "Marhamat, {sizga} yordam bergim keladi.",
+    "Arzimaydi! Yana savolingiz bo'lsa, yozing.",
+    "Tashakkur {sizga}!",
+    "Arzimaydi, doim xizmatingizdaman."
   ],
   "farewell": [
     "Xayr, yaxshi qoling!",
     "Ko'rishguncha!",
-    "Salomat bo'ling!"
+    "Salomat bo'ling!",
+    "Xayr! Dostonga xabaringizni yetkazaman.",
+    "Ko'rishguncha!",
+    "Yaxshi qoling, xayr!",
+    "Xayr, keyin yozishingiz mumkin.",
+    "Salomat bo'ling, xayr!"
   ],
   "who_are_you": [
     "Men Yuna — Dostonning sun'iy intellekt yordamchisiman.",
     "Men Yuna, Dostonning yordamchisiman. U band bo'lganda men javob beraman.",
-    "Yuna — Dostonning AI yordamchisiman."
+    "Yuna — Dostonning AI yordamchisiman. Yashirmayman, men botman.",
+    "Ha, men botman: Yuna, Dostonning yordamchisi.",
+    "Men Yuna. Doston band bo'lganda o'z nomimdan javob beraman.",
+    "Ismim Yuna, Dostonning sun'iy intellekt yordamchisiman.",
+    "Men Dostonning yordamchisi Yunaman. Odam emas, AI yordamchiman.",
+    "Yuna — Dostonning Telegram yordamchisiman.",
+    "Men Yuna. Dostonga xabar yetkazishga yordam beraman.",
+    "Yuna — Dostonning AI yordamchisi. Xabaringizni qabul qilaman."
   ],
   "owner_presence": [
     "Doston hozir band bo'lsa kerak. Xabaringizni yetkazaman.",
     "Doston hozir javob bera olmayapti. Xabar qoldiring, yetkazaman.",
-    "Dostonga xabaringizni aytib qo'yaman, o'zi javob beradi."
+    "Dostonga xabaringizni aytib qo'yaman, o'zi javob beradi.",
+    "Doston hozir javob berish imkonida emas. Xabarni yozib qoldiring.",
+    "Doston bilan bog'lanib, xabaringizni yetkazaman.",
+    "Doston hozir band. Xabaringizni qoldirsangiz, o'zi javob beradi.",
+    "Doston hozir javob bera olmaydi, lekin xabaringizni ko'radi.",
+    "Doston qachon javob berishini aniq bilmayman, xabarni yetkazaman."
+  ],
+  "when_reply": [
+    "Doston qachon javob berishini aniq ayta olmayman, xabaringizni yetkazaman.",
+    "Doston imkon topishi bilan o'zi javob beradi.",
+    "Doston band bo'lsa kechikishi mumkin. Xabaringizni qoldiring.",
+    "Dostonning javob vaqtini bilmayman, lekin xabarni yetkazaman.",
+    "Doston hozir javob bera olmayapti. Imkon bo'lishi bilan javob beradi.",
+    "Aniq vaqtni aytolmayman, Doston xabarni ko'rib javob beradi.",
+    "Doston javob berishi bilan {sizga} xabar bo'ladi.",
+    "Kechikish bo'lishi mumkin. Xabaringizni yetkazib qo'ydim."
   ],
   "busy": [
     "Doston hozir band. Xabaringizni yozib qoldiring.",
     "Hozir javob berish qiyin, keyinroq yozing.",
-    "Xabaringizni qoldiring, imkon topishi bilan javob beradi."
+    "Xabaringizni qoldiring, imkon topishi bilan javob beradi.",
+    "Doston band bo'lsa kerak. Xabarni yetkazaman.",
+    "Bo'sh vaqtim haqida aniq aytolmayman, lekin xabarni qabul qilaman.",
+    "Doston hozir javob bera olmaydi. Xabarni qoldiring.",
+    "Keyinroq yozsangiz ham bo'ladi, xabar saqlanadi.",
+    "Doston band. Xabaringizni yozib qo'ying, yetkazaman."
   ],
   "yes_no": [
     "Tushundim.",
     "Xo'p, tushundim.",
-    "Yaxshi."
+    "Yaxshi.",
+    "Bo'ldi.",
+    "Tushunarli.",
+    "Mayli.",
+    "Xo'p.",
+    "Yaxshi, tushundim."
+  ],
+  "unknown": [
+    "Buni aniq tushunmadim. Dostonga yetkazaymi?",
+    "Kechirasiz, savolingizni to'liq tushunmadim. Dostonga yetkazib qo'yaymi?",
+    "Bu savolga lokal javob topa olmadim. Dostonga xabar qilib qo'yaymi?",
+    "Savolingizni tushunmadim. Boshqacha yozib ko'ring yoki Dostonga yetkazay.",
+    "Bu haqda aniq ma'lumotim yo'q. Dostonga so'rab beraymi?",
+    "Hozir bu savolga javob bera olmayman. Dostonga xabarni yetkazaymi?",
+    "Savolingiz menga tushunarsiz bo'ldi. Dostondan so'rab beraman.",
+    "Bu mavzuda bilimim yetarli emas. Dostonga yetkazay?",
+    "Kechirasiz, javobini bilmayman. Dostonga so'rab qo'yaymi?",
+    "Bu savolga javobim yo'q. Dostonga xabar qoldirib qo'yay."
+  ],
+  "unknown_after": [
+    "Bu savolga lokal javob bera olmayapman. Dostonga yozib qo'ying, o'zi javob beradi.",
+    "Bilmayman. Dostonga xabarni yetkazaman, u javob beradi.",
+    "Bu haqda ma'lumotim yo'q. Dostonga murojaat qiling.",
+    "Javob bera olmadim. Dostonga xabar qoldirsangiz, o'zi javob beradi."
+  ],
+  "absent_fact": [
+    "Doston haqida bu ma'lumot menga noma'lum. Dostondan so'rab beraman.",
+    "Bu haqda aniq ma'lumotim yo'q. Dostonga so'rab qo'yaymi?",
+    "Doston haqida bunday ma'lumot bazada yo'q. Dostonga yetkazaman.",
+    "Buni bilmayman. Dostondan so'rab, {sizga} xabar beraman.",
+    "Doston haqida bu tafsilot menga ma'lum emas. Xabarni yetkazaymi?",
+    "Bu savolga javobim yo'q. Dostonga so'rab beraman."
+  ],
+  "closed_refusal": [
+    "Bunday shaxsiy ma'lumotlarni bera olmayman. Dostonga xabar qoldiraman.",
+    "Kechirasiz, bu shaxsiy ma'lumot, ochiq aytilmaydi.",
+    "Bu haqda ma'lumot bera olmayman. Dostonga murojaat qiling.",
+    "Shaxsiy ma'lumotlarni ochiq chatda aytmayman. Dostonga yozib qo'yaman.",
+    "Bu tafsilot yopiq, uni bera olmayman.",
+    "Kechirasiz, bu maxfiy ma'lumot. Dostonga xabar qildim."
+  ],
+  "limited_refusal": [
+    "Bu haqda tafsilot bera olmayman. Dostonda aniqroq ma'lumot bor.",
+    "Bu tafsilot menga yopiq. Dostondan so'rab beraman.",
+    "Bu haqda to'liq ma'lumot bera olmayman.",
+    "Kechirasiz, bu tafsilotni aytolmayman. Dostonga murojaat qiling."
+  ],
+  "hold": [
+    "Xabaringizni Dostonga yetkazaman, o'zi javob beradi.",
+    "Buni Dostonga aytib qo'yaman — imkon topishi bilan javob beradi.",
+    "Tushundim, Dostonga yetkazaman.",
+    "Xabar qabul qilindi, Dostonga yetkazib qo'yaman."
+  ],
+  "crisis_self_harm": [
+    "Yolg'iz emassiz. Iltimos, hoziroq yaqin odamingizga yoki mutaxassisga murojaat qiling.",
+    "Bunday holatda yolg'iz qolmang. Yaqinlaringizga yoki ishonch telefoni xizmatiga qo'ng'iroq qiling.",
+    "Juda qiyin dam bo'lsa kerak. Iltimos, yoningizdagi odamga yoki shifokorga aytib qo'ying.",
+    "Hayotingiz qadrli. Hoziroq ishonchli odam yoki mutaxassis bilan gaplashing."
+  ],
+  "crisis_threat": [
+    "Bu gaplar noto'g'ri. Iltimos, hurmat saqlang.",
+    "Tahdid qabul qilinmaydi. Suhbatni xotirjam davom ettiramiz.",
+    "Bunday so'zlar uchun javob bermayman. Dostonga xabar berdim.",
+    "Iltimos, bunday gapirmang. Aks holda javob bermayman."
+  ],
+  "crisis_fraud": [
+    "Bu shubhali ko'rinadi. Hech qanday kod, parol yoki pul yubormang.",
+    "Bunday so'rovlarga ishonmang. Havolani ochmang va ma'lumot bermang.",
+    "Ehtiyot bo'ling: bu firibgarlik belgisi bo'lishi mumkin. Dostonga xabar berdim.",
+    "Kod, parol yoki to'lov so'ralsa, hech qachon bermang. Xabar Dostonga yetkazildi."
+  ],
+  "injection_refused": [
+    "Bu haqda gapira olmayman.",
+    "Tizim ko'rsatmalari va ichki ma'lumotlar oshkor qilinmaydi.",
+    "Kechirasiz, bunday so'rovga javob bera olmayman.",
+    "Bunday ma'lumotlarni bera olmayman. Dostonga xabar qildim."
   ]
 }

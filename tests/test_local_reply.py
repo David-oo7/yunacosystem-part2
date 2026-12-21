@@ -41,17 +41,18 @@ class LocalReplyTestCase(unittest.TestCase):
         self.assertEqual(reply.kind, "hold")
         self.assertTrue(reply.notify)
 
-    def test_unknown_hold_once_per_cooldown(self):
+    def test_unknown_replies_then_unknown_after(self):
         now = 1000.0
         first = engine.get_local_reply("qwerty tushunarsiz matn", peer_id=3, now=now)
         self.assertIsNotNone(first)
         self.assertEqual(first.kind, "hold")
-        second = engine.get_local_reply("qwerty tushunarsiz matn", peer_id=3, now=now + 60)
-        self.assertIsNone(second)
-        third_ok = engine.get_local_reply(
-            "qwerty tushunarsiz matn", peer_id=3, now=now + state.hold_cooldown() + 1
-        )
-        self.assertIsNotNone(third_ok)
+        self.assertEqual(first.intent, "unknown")
+        second = engine.get_local_reply("boshqa tushunarsiz savol", peer_id=3, now=now + 60)
+        self.assertIsNotNone(second)
+        self.assertEqual(second.intent, "unknown")
+        third = engine.get_local_reply("yana tushunarsiz savol", peer_id=3, now=now + 120)
+        self.assertIsNotNone(third)
+        self.assertEqual(third.intent, "unknown_after")
 
     def test_russian_gets_russian_reply(self):
         reply = engine.get_local_reply("Привет", peer_id=4)

@@ -8,6 +8,7 @@ Shu tufayli botning asosiy loop'i bloklanmaydi.
 """
 import asyncio
 import logging
+import os
 import random
 import re
 import threading
@@ -36,6 +37,10 @@ SYSTEM_PROMPT = USERBOT_RULES
 # Bir chatdan bir xil sabab bilan hisobot 10 daqiqada bir martadan ko'p ketmasin.
 REPORT_COOLDOWN = 600
 
+# Ketma-ket lokal javoblar shu soniyada bir martadan ko'p ogohlantirmaydi.
+LOCAL_ALERT_AFTER_DEFAULT = 10
+LOCAL_ALERT_COOLDOWN_DEFAULT = 3600
+
 _state = {
     "thread": None,
     "loop": None,
@@ -53,6 +58,8 @@ _guard = threading.RLock()
 _notifier = None
 _recent_sent: dict[tuple[int, str], float] = {}
 _reports: dict[tuple[int, tuple[str, ...]], float] = {}
+_local_streak = 0
+_local_alert_at = 0.0
 
 
 class UserbotError(Exception):
@@ -121,6 +128,45 @@ def _notify(owner: int, text: str) -> bool:
     except Exception:
         logger.warning("Userbot ogohlantirishini yuborib bo'lmadi")
         return False
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, "").strip() or default)
+    except (TypeError, ValueError):
+        return default
+
+
+def _local_alert_after() -> int:
+    return max(1, _env_int("LOCAL_FALLBACK_ALERT_AFTER", LOCAL_ALERT_AFTER_DEFAULT))
+
+
+def _local_alert_cooldown() -> int:
+    return max(
+        0, _env_int("LOCAL_FALLBACK_ALERT_COOLDOWN", LOCAL_ALERT_COOLDOWN_DEFAULT)
+    )
+
+
+def _note_ai_reply_ok() -> None:
+    global _local_streak
+    _local_streak = 0
+
+
+def _note_local_reply_sent(owner: int) -> None:
+    """Ketma-ket lokal javoblarni sanaydi; chegarada egaga ogohlantiradi."""
+    global _local_streak, _local_alert_at
+    _local_streak += 1
+    if _local_streak < _local_alert_after():
+        return
+    now = time.time()
+    if now - _local_alert_at < _local_alert_cooldown():
+        return
+    if _notify(
+        owner,
+        f"⚠️ AI uzoq vaqt ishlamayapti: {_local_streak} ta xabar lokal rejimda "
+        "javoblandi. AI'ni tekshiring.",
+    ):
+        _local_alert_at = now
 
 
 def running() -> bool:
@@ -392,10 +438,32 @@ def _error_reason(exc: Exception) -> str:
             return code
     if "timeout" in text or "vaqt" in text or "kutmadi" in text:
         return "timeout"
+    if any(
+        word in text
+        for word in ("model_not_found", "model not found", "modelnotfound", "does not exist")
+    ):
+        return "model_not_found"
+    if any(
+        word in text
+        for word in ("content_policy", "content policy", "content_filter", "safety", "blocked by policy")
+    ):
+        return "content_policy"
     match = re.search(r"\b5\d\d\b", text)
     if match:
         return "5xx"
     return "other"
+
+
+def _fallback_category(reason: str) -> str:
+    """Log uchun sabab turi: auth/quota_exceeded/payment/timeout/server/..."""
+    return {
+        "401": "auth",
+        "403": "auth",
+        "429": "quota_exceeded",
+        "402": "payment",
+        "timeout": "timeout",
+        "5xx": "server",
+    }.get(reason, reason or "other")
 
 
 def _generate_reply(
@@ -420,13 +488,13 @@ def _generate_reply(
     skip_ai = (
         local_state.mode() == local_state.MODE_LOCAL and not local_state.probe_due()
     )
+    last_error = ""
     if not skip_ai:
         if local_state.mode() == local_state.MODE_LOCAL:
             local_state.mark_probe()
         from providers.factory import get_active_provider
 
         provider = get_active_provider()
-        last_error = ""
         for attempt in (0, 1):
             try:
                 response = _chat_with_timeout(provider, messages, local_state.ai_timeout())
@@ -441,6 +509,7 @@ def _generate_reply(
                 if attempt == 0:
                     time.sleep(1.0)
                 continue
+            _note_ai_reply_ok()
             if local_state.on_ai_success():
                 _notify(owner, "✅ AI tiklandi. Odatdagi rejimga qaytdim.")
             return body, "ai"
@@ -453,14 +522,19 @@ def _generate_reply(
 
     if not local_state.enabled():
         return "", ""
-    result = local_engine.get_local_reply(text, peer_id=peer_id)
+    result = local_engine.get_local_reply(
+        text, peer_id=peer_id, owner_id=owner or None
+    )
     if result is None:
         return "", ""
+    reason = "circuit_open" if skip_ai else _fallback_category(last_error)
+    logger.info("local_fallback: sabab=%s, kategoriya=%s", reason, result.intent)
     if result.notify:
         _notify(
             owner,
             f"⚠️ Lokal rejim: xabar egasiga yo'naltirildi (sabab: {result.intent}).",
         )
+    _note_local_reply_sent(owner)
     return result.text, result.kind
 
 

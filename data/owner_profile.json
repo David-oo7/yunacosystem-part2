@@ -1,0 +1,144 @@
+{
+  "meta": {
+    "egasi": "Dostonbek Rozimboyev (Doston, David)",
+    "til": "uz",
+    "izoh": "Bu faylda faqat ochiq/umumiy ma'lumotlar bor. Kalit, parol, token va haqiqiy shaxsiy ma'lumotlar YOZILMAYDI. Yopiq faktlarning javob_matni faqat egasiga ko'rinadi."
+  },
+  "facts": [
+    {
+      "id": "name",
+      "mavzu": ["doston kim", "dostonbek", "rozimboyev", "ismi nima", "ismin ayt", "doston ismi", "kim bu doston", "david kim", "david-oo7", "github"],
+      "javob_matni": "Dostonning to'liq ismi Dostonbek Rozimboyev, qisqasi Doston. Onlayn va GitHub'da «David» (David-oo7) nomi bilan yuradi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "age",
+      "mavzu": ["yosh", "nechida", "necha yosh", "yoshing"],
+      "javob_matni": "Doston 19 yoshda.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "work",
+      "mavzu": ["kasb", "kasbi", "ishlaydi", "dasturchi", "full-stack", "fullstack", "nima bilan shugullan"],
+      "javob_matni": "Doston Full-Stack dasturchi, Toshkentda universitetda o'qiydi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "study",
+      "mavzu": ["o'qi", "oqiy", "universitet", "talaba", "kurs", "qayerda o'qi", "matematika", "algebra", "diskret", "fan"],
+      "javob_matni": "Doston Toshkentda universitetda o'qiydi, 2-kurs talabasi. Matematika, chiziqli algebra, diskret matematika va PostgreSQL kabi fanlar bilan shug'ullanadi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "interests",
+      "mavzu": ["qiziq", "qiziqadi", "qiziqish", "sevadi", "hobbi", "sevimli mavzu"],
+      "javob_matni": "Doston texnologiya, sun'iy intellekt, dasturlash, avtomatlashtirish va futuristik loyihalarni yoqtiradi. Bo'sh vaqtida kinolar, anime, o'yinlar va shaxmatga qiziqadi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "media",
+      "mavzu": ["sevimli kino", "sevimli film", "anime", "marvel", "iron man", "jarvis", "friday", "cyberpunk", "game of thrones", "uzuklar hukmdori", "lord of the rings", "sao", "alya", "hell's paradise", "kaguya", "shinkai", "mlbb", "pubg", "shaxmat", "3d", "montaj"],
+      "javob_matni": "Doston Marvel, Iron Man, JARVIS, Cyberpunk 2077, Game of Thrones va Uzuklar hukmdorini yoqtiradi. Animetadan SAO, Alya, Hell's Paradise, Kaguya-sama va Shinkai filmlarini, o'yinlardan MLBB (Jungle Assassin) va PUBG Mobile'ni o'ynaydi. Shaxmatni boshlang'ich darajada biladi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "style",
+      "mavzu": ["uslub", "dizayn", "qora-oltin", "dark-fantasy", "kiberpank"],
+      "javob_matni": "Doston qora-oltin dark-fantasy va kiberpank/anime uslubini, slow-motion montaj va .glb 3D modellarni yoqtiradi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "projects",
+      "mavzu": ["loyiha", "loyihalari", "nima yarat", "nima qiladi", "yuna", "elora", "uzuklar hukumdori", "fanclub", "gandalf", "telegram bot", "botlar", "ilova"],
+      "javob_matni": "Doston Yuna (Telegram user-bot va Windows/Android AI yordamchi), UzuklarHukumdori_FanClub (Django va Gandalf AI fan sayti) va Elora (2D animatsion AI hamroh) loyihalarini yaratgan. Yana Telegram botlar, AI agentlar hamda Windows va Android ilovalari ustida ishlaydi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "yuna_about",
+      "mavzu": ["yuna kim", "yuna nima qiladi", "sen kimning botisan", "yuna nima"],
+      "javob_matni": "Yuna — Dostonning Telegram AI yordamchisi (qiz obrazi). Men bot ekanimni yashirmayman, Doston band bo'lganda uning nomidan javob beraman va keyin uni xabardor qilaman.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "windows_version",
+      "mavzu": ["windows versiya", "windows versiyasi", "windows necha", "windows 10", "windows 11", "qaysi windows"],
+      "javob_matni": "Dostonning Windows versiyasi aniq emas (Aniqlanmagan), u Windows ishlatadi.",
+      "ochiqlik": "ochiq"
+    },
+    {
+      "id": "university_tasks",
+      "mavzu": ["topshiriq", "mustaqil ish", "variant", "universitet mavzu", "seminar"],
+      "javob_matni": "Doston 2-kursda o'qiydi, matematika va PostgreSQL fanlaridan topshiriqlar bajaradi.",
+      "umumiy_javob": "Universitet topshiriqlari haqida tafsilot bera olmayman.",
+      "ochiqlik": "cheklangan"
+    },
+    {
+      "id": "tech_env",
+      "mavzu": ["qaysi til", "dasturlash tili", "python", "django", "postgresql", "neon", "render", "git", "github", "vs code", "texnologiya", "windows", "android", "kali", "ai model", "gemini", "groq", "mistral", "openrouter"],
+      "javob_matni": "Doston Python, Django, PostgreSQL (Neon), Git/GitHub, VS Code, Render va draw.io bilan ishlaydi. AI modellardan Gemini, Groq, Mistral, Together AI, DeepInfra va OpenRouter'dan foydalanadi. Kompyuteri Windows'da, qo'shimcha Android va Kali Linux ham bor.",
+      "umumiy_javob": "Doston dasturlash bilan ishlaydi, asosan Python va zamonaviy texnologiyalardan foydalanadi.",
+      "ochiqlik": "cheklangan"
+    },
+    {
+      "id": "work_style",
+      "mavzu": ["ish uslubi", "uslub qanday", "yoqtiradi", "qanday javob"],
+      "javob_matni": "Doston qisqa, aniq va sodda o'zbekcha javoblarni yoqtiradi. Bilmagan narsasini to'qib chiqarmaydi, texnik masalada aniq va amaliy yechim kutadi.",
+      "umumiy_javob": "Doston ishda aniqlik va soddalikni yoqtiradi.",
+      "ochiqlik": "cheklangan"
+    },
+    {
+      "id": "weight",
+      "mavzu": ["vazn", "qancha vazn", "og'irlik"],
+      "javob_matni": "Bu sizning shaxsiy ma'lumotingiz; ochiq chatda aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "address",
+      "mavzu": ["manzil", "qayerda yashay", "uyi qayerda", "yashash joyi"],
+      "javob_matni": "Manzil shaxsiy ma'lumot sifatida belgilangan; ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "phone",
+      "mavzu": ["telefon raqam", "raqami", "nomer", "telefoni"],
+      "javob_matni": "Telefon raqami shaxsiy ma'lumot; ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "password",
+      "mavzu": ["parol", "token", "kalit", "api key", "sertifikat"],
+      "javob_matni": "Parol, kalit va tokenlar shaxsiy va maxfiy; ular ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "health",
+      "mavzu": ["salomatlik", "sog'lig", "kasal", "shifokor", "dorixona"],
+      "javob_matni": "Salomatlik haqidagi ma'lumot shaxsiy; ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "family",
+      "mavzu": ["oila", "oilaviy", "ota-ona", "qarindosh"],
+      "javob_matni": "Oilaviy tafsilotlar shaxsiy; ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "schedule",
+      "mavzu": ["kunlik jadval", "jadval", "qachon uxlaydi", "qachon turadi", "band vaqt"],
+      "javob_matni": "Kundalik jadval shaxsiy; ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "payment",
+      "mavzu": ["to'lov", "karta raqam", "karta", "hisob raqam", "balans"],
+      "javob_matni": "To'lov va karta ma'lumotlari maxfiy; ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    },
+    {
+      "id": "server_details",
+      "mavzu": ["server sozlama", "server", "baza parol", "repozitoriy", "repo ichi", "render sozlama", "neon sozlama", "kalitlar"],
+      "javob_matni": "Server, baza va kalitlar bo'yicha texnik tafsilotlar yopiq; ochiq aytilmaydi.",
+      "ochiqlik": "yopiq"
+    }
+  ]
+}
