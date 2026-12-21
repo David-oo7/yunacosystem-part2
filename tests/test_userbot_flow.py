@@ -1,6 +1,8 @@
 """Userbot suhbat oqimi: "xabar bor" -> xabar kutish -> yetkazish."""
 import asyncio
+import os
 import tempfile
+import time
 import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -59,6 +61,8 @@ class FlowTestCase(unittest.TestCase):
         self._original_key = config.userbot_session_key
         config._data["db_path"] = str(Path(self._tmp_dir.name) / "memory.db")
         config.userbot_session_key = "test-session-key"
+        self._old_delay = os.environ.get("USERBOT_REPLY_DELAY_SECONDS")
+        os.environ["USERBOT_REPLY_DELAY_SECONDS"] = "0"
         store.init_db()
         self.account_id = store.save_account(1, "+998901234567", "s", "")
         self.client = FakeClient()
@@ -80,6 +84,11 @@ class FlowTestCase(unittest.TestCase):
         manager.set_notifier(None)
         config._data = self._original_data
         config.userbot_session_key = self._original_key
+        if self._old_delay is None:
+            os.environ.pop("USERBOT_REPLY_DELAY_SECONDS", None)
+        else:
+            os.environ["USERBOT_REPLY_DELAY_SECONDS"] = self._old_delay
+        manager._pending_tokens.clear()
         self._tmp_dir.cleanup()
 
     def _send(self, text):
@@ -122,6 +131,43 @@ class FlowTestCase(unittest.TestCase):
         last = self.client.sent[-1]
         self.assertNotIn("Yangiliklar bormi", last)
         self.assertFalse(last.startswith("Salom"))
+
+    def test_default_reply_delay_is_three_minutes(self):
+        os.environ.pop("USERBOT_REPLY_DELAY_SECONDS", None)
+        self.assertEqual(manager.reply_delay_seconds(), 180.0)
+        os.environ["USERBOT_REPLY_DELAY_SECONDS"] = "0"
+
+    def test_owner_reply_during_delay_suppresses_bot_reply(self):
+        calls = []
+
+        async def fake_sleep(_seconds):
+            if not calls:
+                calls.append(1)
+                store.set_paused_until(
+                    self.account_id, 555, time.time() + 900
+                )
+
+        with mock.patch.object(
+            manager, "reply_delay_seconds", return_value=30.0
+        ), mock.patch.object(
+            manager.asyncio, "sleep", side_effect=fake_sleep
+        ), mock.patch.object(
+            manager, "_generate_reply", return_value=("Javob", "ai")
+        ):
+            self._send("salom")
+        self.assertEqual(self.client.sent, [])
+
+    def test_reply_waits_then_sends_when_owner_is_silent(self):
+        with mock.patch.object(
+            manager, "reply_delay_seconds", return_value=180.0
+        ), mock.patch.object(
+            manager.asyncio, "sleep", new=mock.AsyncMock()
+        ), mock.patch.object(
+            manager, "_generate_reply", return_value=("Javob", "ai")
+        ):
+            self._send("salom")
+        self.assertTrue(self.client.sent)
+        self.assertIn("Javob", self.client.sent[-1])
 
 
 if __name__ == "__main__":

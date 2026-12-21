@@ -42,6 +42,38 @@ REPORT_COOLDOWN = 600
 LOCAL_ALERT_AFTER_DEFAULT = 10
 LOCAL_ALERT_COOLDOWN_DEFAULT = 3600
 
+# Kontaktga javobdan oldin kutish (soniya): egasi ulgurib yozishi uchun.
+REPLY_DELAY_SECONDS_DEFAULT = 180
+_pending_tokens: dict[int, int] = {}
+
+
+def reply_delay_seconds() -> float:
+    raw = os.getenv("USERBOT_REPLY_DELAY_SECONDS", "").strip()
+    try:
+        return max(0.0, float(raw or REPLY_DELAY_SECONDS_DEFAULT))
+    except ValueError:
+        return float(REPLY_DELAY_SECONDS_DEFAULT)
+
+
+async def _wait_before_reply(account_id: int, peer_id: int, token: int) -> bool:
+    """Kontaktga javobdan oldin kutadi.
+
+    False -> egasi shu chatda yozdi yoki yangi xabar keldi; javob berilmaydi.
+    """
+    delay = reply_delay_seconds()
+    if delay > 0:
+        await asyncio.sleep(delay)
+    if _pending_tokens.get(peer_id) != token:
+        return False
+    fresh = store.get_chat_state(account_id, peer_id)
+    if time.time() < float(fresh.get("paused_until") or 0):
+        logger.info(
+            "Userbot: egasi javob yozdi, kontaktga javob berilmadi (peer=%s)",
+            peer_id,
+        )
+        return False
+    return True
+
 _state = {
     "thread": None,
     "loop": None,
@@ -646,6 +678,9 @@ async def _on_incoming(event):
         logger.debug("Userbot javob bermadi: %s (peer=%s)", reason, peer_id)
         return
 
+    token = int(_pending_tokens.get(peer_id) or 0) + 1
+    _pending_tokens[peer_id] = token
+
     sender_label = _sender_label(sender, peer_id)
     now = time.time()
     reply = ""
@@ -725,6 +760,9 @@ async def _on_incoming(event):
                 )
                 logger.info("Userbot: javob berilmadi (peer=%s)", peer_id)
                 return
+
+    if not await _wait_before_reply(account_id, peer_id, token):
+        return
 
     body = with_intro(reply, bool(state.get("intro_sent")))
     parts = split_reply(body)
