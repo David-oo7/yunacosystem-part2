@@ -247,7 +247,7 @@ chap tugma — gapirish, sudrash — ko'chirish, o'ng tugma — menyu. Tiz tog'd
 
 ```yaml
 active_provider: yuna_backend      # yuna_backend | openrouter | groq
-gemini_model: gemini-2.5-flash     # vision uchun
+gemini_model: gemini-3.5-flash-lite  # vision uchun
 groq_model: whisper-large-v3       # ovoz transkripsiyasi uchun
 voice_reply_default: true
 

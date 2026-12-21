@@ -11,6 +11,10 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+# Vision/chat uchun standart Gemini modeli. Yangi kalitlarda eski
+# gemini-2.5-* nomi 404 beradi, shuning uchun Skydive bilan bir xil model.
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 class Config:
     def __init__(self):
         self._path = BASE_DIR / "config.yaml"
@@ -314,7 +318,7 @@ class Config:
 
     @property
     def gemini_model(self) -> str:
-        return self._data.get("gemini_model", "gemini-3.8-flash")
+        return self._data.get("gemini_model", DEFAULT_GEMINI_MODEL)
 
     @gemini_model.setter
     def gemini_model(self, value: str):

@@ -4,7 +4,7 @@ Google rasmiy mosligi: https://generativelanguage.googleapis.com/v1beta/openai/
 
 Tool calling (function calling), vision (skrinshot tahlili) va ko'p bosqichli
 agentic sikl to'liq qo'llab-quvvatlanadi. Model nomi config.yaml dagi
-`gemini_model` orqali tanlanadi (masalan "gemini-2.5-flash").
+`gemini_model` orqali tanlanadi (masalan "gemini-3.5-flash-lite").
 
 API key olish: https://aistudio.google.com/apikey
 """

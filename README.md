@@ -252,7 +252,7 @@ Ikkita provider qo'llab-quvvatlanadi (config.yaml `active_provider`):
 
 ```yaml
 active_provider: gemini                  # gemini yoki groq
-gemini_model: gemini-2.5-flash           # https://ai.google.dev/gemini-api/docs/models
+gemini_model: gemini-3.5-flash-lite     # https://ai.google.dev/gemini-api/docs/models
 groq_model: llama-3.3-70b-versatile      # https://console.groq.com/docs/models
 ```
 
