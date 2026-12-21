@@ -24,7 +24,7 @@ yuna_skydive/
 SOZLAMALAR (.env)
 -----------------
 GEMINI_API_KEY             - majburiy (Google AI Studio kaliti)
-SKYDIVE_MODEL              - standart: gemini-2.5-flash
+SKYDIVE_MODEL              - standart: gemini-3.5-flash-lite
 SKYDIVE_MAX_STEPS          - standart: 40
 SKYDIVE_STEP_DELAY         - standart: 0.8 soniya
 SKYDIVE_MOUSE_SPEED        - standart: 0.4 soniya

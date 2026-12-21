@@ -13,7 +13,7 @@ from typing import Mapping
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = BASE_DIR / ".env"
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 _TRUE_VALUES = {"1", "true", "yes", "ha", "on", "y"}
 _FALSE_VALUES = {"0", "false", "no", "yo'q", "yoq", "off", "n", ""}

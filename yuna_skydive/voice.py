@@ -38,7 +38,7 @@ def transcribe_audio(
     audio_bytes: bytes,
     *,
     api_key: str,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.5-flash-lite",
     mime_type: str = "audio/wav",
     client=None,
     language: str = "uz",
@@ -157,7 +157,7 @@ class VoiceController:
         return transcribe_audio(
             audio_bytes,
             api_key=getattr(self.config, "gemini_api_key", ""),
-            model=getattr(self.config, "model", "gemini-2.5-flash"),
+            model=getattr(self.config, "model", "gemini-3.5-flash-lite"),
             language=getattr(self.config, "voice_language", "uz"),
         )
 

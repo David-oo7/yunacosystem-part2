@@ -249,7 +249,7 @@ class Brain:
 
     @property
     def _model(self) -> str:
-        return getattr(self.config, "model", None) or "gemini-2.5-flash"
+        return getattr(self.config, "model", None) or "gemini-3.5-flash-lite"
 
     def _get_client(self):
         if self._client is None:

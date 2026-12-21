@@ -13,7 +13,7 @@ from yuna_skydive import prompts
 
 def test_from_env_defaults():
     cfg = cfg_mod.from_env({})
-    assert cfg.model == "gemini-2.5-flash"
+    assert cfg.model == "gemini-3.5-flash-lite"
     assert cfg.max_steps == 40
     assert cfg.step_delay == 0.8
     assert cfg.mouse_speed == 0.4
