@@ -458,8 +458,8 @@ def win_idle_seconds():
 # providers.factory) kech qilinadi va xato bo'lsa ham kampanion yashab turadi.
 
 PROVIDERS = {
-    # Bulutdagi yagona Yuna backend (Vercel) — Android bilan bir xil server.
-    # Kalit: BACKEND_API_KEY (Vercel Production secret bilan bir xil).
+    # Bulutdagi yagona Yuna backend (Render) — Android bilan bir xil server.
+    # Kalit: BACKEND_API_KEY (Render Environment secret bilan bir xil).
     "yuna_backend": {"label": "Yuna backend (bulut)", "env": "BACKEND_API_KEY",
                      "model_attr": "yuna_backend_model", "key_attr": "backend_api_key"},
     "openrouter": {"label": "OpenRouter", "env": "OPENROUTER_API_KEY",

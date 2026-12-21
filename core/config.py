@@ -186,7 +186,7 @@ class Config:
         """Asosiy LLM provider: 'openrouter' (standart), 'groq' yoki 'yuna_backend'.
 
         Muhit o'zgaruvchisi ustuvor: `YUNA_ACTIVE_PROVIDER=yuna_backend` qo'yilsa,
-        shu mashina bulutdagi backend'ga ulanadi. Bu env Vercel'ga yuborilmaydi,
+        shu mashina bulutdagi backend'ga ulanadi. Bu env bulutga yuborilmaydi,
         shuning uchun bulut backend o'z-o'ziga murojaat qilib qolmaydi.
         """
         override = os.getenv("YUNA_ACTIVE_PROVIDER", "").strip().lower()
@@ -497,7 +497,7 @@ class Config:
     def yuna_backend_url(self) -> str:
         """Bulutdagi Yuna backend manzili (Windows mijoz uchun)."""
         value = os.getenv("YUNA_BACKEND_URL", "").strip()
-        return (value or "https://yuna-backend.vercel.app").rstrip("/")
+        return (value or "https://yuna-backend-suc3.onrender.com").rstrip("/")
 
     @property
     def yuna_backend_model(self) -> str:
@@ -598,7 +598,7 @@ class Config:
 
     @property
     def cloud_mode(self) -> bool:
-        """Vercel kabi serverless muhitda ishlash (Windows tool'larsiz)."""
+        """Vercel kabi serverless/cloud muhitda ishlash (Windows tool'larsiz)."""
         value = os.getenv("YUNA_CLOUD_MODE", "").strip().lower()
         if value in ("1", "true", "yes", "on"):
             return True

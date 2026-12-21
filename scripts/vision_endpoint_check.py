@@ -1,4 +1,4 @@
-"""Vercel'dagi /api/v1/vision ni haqiqiy rasm bilan sinash."""
+"""Bulutdagi /api/v1/vision ni haqiqiy rasm bilan sinash."""
 import base64
 import io
 import json
@@ -68,7 +68,7 @@ def main() -> int:
 
     started = time.time()
     status, body = post(
-        "https://yuna-backend.vercel.app/api/v1/vision",
+        "https://yuna-backend-suc3.onrender.com/api/v1/vision",
         {"image": data_url, "prompt": "Bu rasmda nima bor? Qisqa va aniq tushuntir."},
         key,
     )

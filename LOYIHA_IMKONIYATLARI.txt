@@ -219,7 +219,7 @@ Android launcher va bulutli backend — hammasi bitta "Yuna" xarakteri atrofida.
 --------------------------------------------------------------------------------
 
   Faol provayder: yuna_backend (config.yaml → active_provider)
-    → https://yuna-backend.vercel.app (o'z backendimiz, OpenAI-mos)
+    → https://yuna-backend-suc3.onrender.com (o'z backendimiz, OpenAI-mos)
 
   Qo'llab-quvvatlanadigan provayderlar:
     - yuna_backend  — o'z bulut backendimiz (asosiy)
@@ -445,7 +445,7 @@ Android launcher va bulutli backend — hammasi bitta "Yuna" xarakteri atrofida.
       TG_API_ID, TG_API_HASH, SESSION_ENCRYPTION_KEY, BACKEND_API_KEY,
       SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, USERBOT_REMOTE_STORE=1.
     - Vercel: yuna-backend (server/app.py), 60 soniya limit, kunlik cron.
-    - Backend manzili: https://yuna-backend.vercel.app/health
+    - Backend manzili: https://yuna-backend-suc3.onrender.com/health
 
   Muhim env kalitlari:
     TELEGRAM_BOT_TOKEN, OWNER_ID, ALLOWED_USER_IDS, TG_API_ID, TG_API_HASH,

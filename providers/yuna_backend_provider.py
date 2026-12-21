@@ -1,5 +1,5 @@
 """
-Yuna backend (Vercel) providerga ulanish.
+Yuna backend (Render) providerga ulanish.
 
 Bu provider lokal Windows ilovasini (va kompanionni) bulutdagi yagona
 Yuna backend'iga ulaydi. Backend OpenAI-mos `/v1/chat/completions`
@@ -8,12 +8,13 @@ uchi beradi, shuning uchun bu yerda ham xuddi shu kontrakt ishlatiladi.
 Yoqish (lokal `.env` da, config.yaml'ni o'zgartirmasdan):
 
     YUNA_ACTIVE_PROVIDER=yuna_backend
-    YUNA_BACKEND_URL=https://yuna-backend.vercel.app
+    YUNA_BACKEND_URL=https://yuna-backend-suc3.onrender.com
     BACKEND_API_KEY=<backend API kaliti>
 
-`YUNA_ACTIVE_PROVIDER` env orqali berilgani muhim: `config.yaml` Vercel'ga
-ham yuboriladi. Agar u yerda `yuna_backend` yozilsa, bulutdagi backend
-o'z-o'ziga so'rov yuborib qoladi (cheksiz aylanma).
+`YUNA_ACTIVE_PROVIDER` env orqali berilgani muhim: bulutdagi backend
+`config.yaml` ni ham o'qiydi. Agar u yerda `yuna_backend` yozilsa, backend
+o'z-o'ziga so'rov yuborib qolishi mumkin (cheksiz aylanma); cloud/server
+rejimda kod buni to'sadi (core/config.py).
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ import httpx
 
 from providers.base import LLMProvider, LLMResponse, ToolCall, looks_like_error_reply
 
-DEFAULT_BASE_URL = "https://yuna-backend.vercel.app"
+DEFAULT_BASE_URL = "https://yuna-backend-suc3.onrender.com"
 DEFAULT_MODEL = "yuna"
 
 logger = logging.getLogger(__name__)

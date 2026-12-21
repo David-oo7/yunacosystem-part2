@@ -13,7 +13,7 @@ package com.yuna.launcher.assistant.online
  */
 enum class ProviderKind(val id: String, val title: String) {
     ATRIA("atria", "Atria"),
-    /** Bulutdagi yagona Yuna backend (Vercel) — Android + Windows uchun bir xil. */
+    /** Bulutdagi yagona Yuna backend (Render) — Android + Windows uchun bir xil. */
     YUNA("yuna", "Yuna (backend)"),
     /** Qo'lda kiritilgan base URL/model/kalit (eski rejim). */
     CUSTOM("maxsus", "Maxsus"),
@@ -50,11 +50,11 @@ object ProviderPresets {
             model = "Atria-Dawn-Preview",
             apiKey = "atr_befU0ACuKibb5Er9hy3JTRr4tqGkMoCh",
         ),
-        // Yuna backend (Vercel): OpenAI-mos /v1 uchi. Kalit backend'dagi
-        // BACKEND_API_KEY bilan bir xil (Vercel Production secret).
+        // Yuna backend (Render): OpenAI-mos /v1 uchi. Kalit backend'dagi
+        // BACKEND_API_KEY bilan bir xil (Render Environment secret).
         ProviderPreset(
             kind = ProviderKind.YUNA,
-            baseUrl = "https://yuna-backend.vercel.app/v1",
+            baseUrl = "https://yuna-backend-suc3.onrender.com/v1",
             model = "yuna",
             apiKey = "yn_8408e1b12a6fb00be6ec77e3d3a7de74d9a14fa9af796b32",
         ),
