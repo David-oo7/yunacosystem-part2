@@ -38,6 +38,20 @@ def _basename_files(files: list[str]) -> list[str]:
     return [Path(path).name for path in files or []]
 
 
+def _safe_error_answer(text: str) -> str:
+    """AI xatosida texnik matn o'rniga lokal javob yoki sodda xabar."""
+    try:
+        from core import local_responses
+
+        reply = local_responses.respond(text)
+    except Exception:  # noqa: BLE001 - zaxira javob ham yiqilmasin
+        logger.exception("Lokal javob moduli xatosi (xato zaxirasi)")
+        reply = None
+    if reply is not None and getattr(reply, "text", ""):
+        return reply.text
+    return "Hozir javob bera olmayapman. Birozdan so'ng qayta urinib ko'ring."
+
+
 def _result_payload(result, user_id: int) -> dict:
     return {
         "text": result.text or "",
@@ -128,12 +142,9 @@ def _cloud_chat(user_id: int, text: str, origin: str = "api") -> dict:
                 layered_memory.record_conversation_turn(user_id, text, answer)
             except Exception:
                 logger.exception("Cloud kunlik xotiraga yozish xatosi")
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         logger.exception("Cloud LLM chaqiruvi muvaffaqiyatsiz")
-        answer = (
-            "⚠️ Cloud model bilan aloqada muammo chiqdi. "
-            f"Birozdan so'ng qayta urinib ko'ring. (Xato: {exc})"
-        )
+        answer = _safe_error_answer(text)
     return {
         "text": answer or "(bo'sh javob)",
         "user_id": user_id,
@@ -275,13 +286,13 @@ def _cloud_openai_completion(
             ]
         try:
             response = provider.chat(messages, tools=tools)
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             logger.exception("Cloud tool-LLM chaqiruvi muvaffaqiyatsiz")
             return {
-                "text": f"⚠️ Cloud model bilan aloqada muammo: {exc}",
+                "text": _safe_error_answer(text),
                 "tool_calls": [],
                 "model": model,
-                "source": "llm",
+                "source": "local",
             }
         return {
             "text": (response.text or "").strip(),
@@ -337,12 +348,9 @@ def _cloud_openai_completion(
                 layered_memory.record_conversation_turn(user_id, text, answer)
             except Exception:
                 logger.exception("OpenAI ko'prigi kunlik xotira yozish xatosi")
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         logger.exception("Cloud LLM chaqiruvi muvaffaqiyatsiz (openai bridge)")
-        answer = (
-            "⚠️ Cloud model bilan aloqada muammo chiqdi. "
-            f"Birozdan so'ng qayta urinib ko'ring. (Xato: {exc})"
-        )
+        answer = _safe_error_answer(text)
     return {
         "text": answer or "(bo'sh javob)",
         "tool_calls": [],
@@ -371,13 +379,13 @@ def openai_chat(
     if config.cloud_mode and not config.agent_bridge:
         try:
             return _cloud_openai_completion(normalized, text, tools, model, user_id=user_id)
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             logger.exception("OpenAI ko'prigi xatosi")
             return {
-                "text": f"⚠️ Backend xatosi: {exc}",
+                "text": _safe_error_answer(text),
                 "tool_calls": [],
                 "model": model,
-                "source": "llm",
+                "source": "local",
             }
 
     from core.orchestrator import process_message

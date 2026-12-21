@@ -22,7 +22,7 @@ import logging
 
 import httpx
 
-from providers.base import LLMProvider, LLMResponse, ToolCall
+from providers.base import LLMProvider, LLMResponse, ToolCall, looks_like_error_reply
 
 DEFAULT_BASE_URL = "https://yuna-backend.vercel.app"
 DEFAULT_MODEL = "yuna"
@@ -103,8 +103,12 @@ class YunaBackendProvider(LLMProvider):
 
         choice = (data.get("choices") or [{}])[0] or {}
         message = choice.get("message") or {}
+        content = (message.get("content") or "").strip()
+        if looks_like_error_reply(content):
+            logger.warning("Yuna backend AI xato javobi qaytardi (yuborilmaydi)")
+            raise RuntimeError("Yuna backend: AI xato javobi qaytardi")
         result = LLMResponse(
-            text=(message.get("content") or "").strip(),
+            text=content,
             model=data.get("model") or self.model,
         )
 

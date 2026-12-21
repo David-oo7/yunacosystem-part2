@@ -152,3 +152,37 @@ class TestVision(ServerTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CloudErrorFallbackTestCase(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {"YUNA_CLOUD_MODE": "1"})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+
+    def test_provider_error_does_not_leak_technical_text(self):
+        class Broken:
+            def chat(self, *args, **kwargs):
+                raise RuntimeError(
+                    "Provider returned error: Error code: 400 DEGRADED"
+                )
+
+        with patch("providers.factory.get_provider", return_value=Broken()):
+            result = service.chat(1, "Kimsan", origin="telegram")
+        text = result["text"]
+        self.assertTrue(text)
+        self.assertNotIn("⚠️", text)
+        self.assertNotIn("Error code", text)
+        self.assertNotIn("DEGRADED", text)
+
+    def test_provider_error_uses_local_reply_for_greeting(self):
+        class Broken:
+            def chat(self, *args, **kwargs):
+                raise RuntimeError("Provider returned error")
+
+        with patch("providers.factory.get_provider", return_value=Broken()):
+            result = service.chat(1, "salom", origin="telegram")
+        self.assertTrue(result["text"])
+        self.assertNotIn("⚠️", result["text"])

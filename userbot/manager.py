@@ -16,6 +16,7 @@ import time
 from collections import deque
 
 from core.config import config
+from providers.base import looks_like_error_reply
 from userbot import chat_state, store
 from userbot.local_reply import engine as local_engine
 from userbot.local_reply import state as local_state
@@ -499,8 +500,8 @@ def _generate_reply(
             try:
                 response = _chat_with_timeout(provider, messages, local_state.ai_timeout())
                 body = (getattr(response, "text", "") or "").strip()
-                if not body:
-                    raise RuntimeError("bo'sh javob")
+                if not body or looks_like_error_reply(body):
+                    raise RuntimeError("bo'sh yoki xato javob")
             except Exception as exc:  # noqa: BLE001 - keyingi urinish/lokal rejim
                 last_error = _error_reason(exc)
                 logger.warning(

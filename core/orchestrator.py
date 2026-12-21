@@ -475,15 +475,13 @@ def process_message(user_id: int, text: str, origin: str = "telegram") -> AgentR
         response = _chat_with_retry(
             provider, messages, tools=selected_tools, max_tokens=plan.max_tokens
         )
-    except Exception as e:
+    except Exception:
         logger.exception("Birinchi LLM chaqiruvi muvaffaqiyatsiz")
         msg = (
-            "⚠️ AI model bilan aloqada muammo chiqdi va qayta urinishlar ham "
-            "yordam bermadi. Internetni tekshirib, birozdan so'ng yana yozing.\n"
-            f"(Xato: {e})"
+            "Hozir javob bera olmayapman. Birozdan so'ng qayta urinib ko'ring."
         )
         db.add_message(user_id, "assistant", msg)
-        return AgentResult(text=msg)
+        return AgentResult(text=msg, source="local")
 
     files_to_send: list[str] = []
     rounds = 0

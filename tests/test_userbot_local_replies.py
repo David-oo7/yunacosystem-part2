@@ -337,6 +337,62 @@ class BankAndQualityTestCase(BaseCase):
         self.assertIn("Yoqilgan: ha", text)
 
 
+class ErrorReplyTestCase(BaseCase):
+    ERROR_TEXT = (
+        "⚠️ Cloud model bilan aloqada muammo chiqdi. Birozdan so'ng qayta urinib "
+        "ko'ring. (Xato: Error code: 400 - Provider returned error: DEGRADED)"
+    )
+
+    def test_error_text_is_not_sent_and_local_fallback_used(self):
+        class ErrorProvider:
+            def chat(self, messages):
+                return types.SimpleNamespace(text=self.ERROR_TEXT)
+
+        with mock.patch(
+            "providers.factory.get_active_provider", return_value=ErrorProvider()
+        ), mock.patch.object(manager.time, "sleep"):
+            reply, source = manager._generate_reply("salom", peer_id=5, owner=7)
+            reply2, _source2 = manager._generate_reply("Kimsan", peer_id=6, owner=7)
+        for text in (reply, reply2):
+            self.assertTrue(text)
+            self.assertNotIn("Cloud model", text)
+            self.assertNotIn("Error code", text)
+            self.assertNotIn("DEGRADED", text)
+        self.assertIn(source, ("local", "hold"))
+
+    def test_yuna_backend_provider_raises_on_error_reply(self):
+        import httpx
+
+        from providers.yuna_backend_provider import YunaBackendProvider
+
+        def handler(request):
+            return httpx.Response(
+                200,
+                json={
+                    "model": "yuna",
+                    "choices": [{"message": {"content": self.ERROR_TEXT}}],
+                },
+            )
+
+        provider = YunaBackendProvider(
+            base_url="https://example.test",
+            api_key="k",
+            transport=httpx.MockTransport(handler),
+        )
+        with self.assertRaises(RuntimeError):
+            provider.chat([{"role": "user", "content": "salom"}])
+
+    def test_looks_like_error_reply(self):
+        from providers.base import looks_like_error_reply
+
+        self.assertTrue(looks_like_error_reply(self.ERROR_TEXT))
+        self.assertTrue(
+            looks_like_error_reply("⚠️ AI model bilan aloqada muammo chiqdi.")
+        )
+        self.assertFalse(looks_like_error_reply("Salom! Qandaysiz?"))
+        self.assertFalse(looks_like_error_reply("Cloud model bilan aloqada muammo nima?"))
+
+
 class LocalAlertTestCase(BaseCase):
     def test_owner_alert_at_most_once_per_hour(self):
         with mock.patch.object(manager.time, "time", return_value=100000.0):

@@ -24,6 +24,23 @@ class LLMResponse:
     usage: dict | None = None
 
 
+_ERROR_REPLY_MARKERS = (
+    "cloud model bilan aloqada muammo",
+    "ai model bilan aloqada muammo",
+    "backend xatosi:",
+    "provider returned error",
+)
+
+
+def looks_like_error_reply(text: str) -> bool:
+    """Provider javobi texnik xato matnimi (foydalanuvchiga yuborilmaydi)."""
+    value = (text or "").strip()
+    if not value.startswith("⚠"):
+        return False
+    lowered = value.lower()
+    return any(marker in lowered for marker in _ERROR_REPLY_MARKERS)
+
+
 def image_data_url(image: str | bytes, mime: str | None = None) -> str:
     """Rasmni modelga yuboriladigan data-URL ga aylantiradi.
 
