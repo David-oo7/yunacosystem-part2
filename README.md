@@ -261,6 +261,12 @@ groq_model: llama-3.3-70b-versatile      # https://console.groq.com/docs/models
 - Vision uchun Gemini avtomatik afzal ko'riladi; ovoz uchun Groq.
 - OpenRouter butunlay olib tashlangan.
 
+> Eslatma: `config.yaml` da `active_provider: yuna_backend` faqat lokal
+> kompyuter uchun. Cloud/server rejimida (`YUNA_CLOUD_MODE=1` yoki
+> `AELIRA_ROLE=server`) kod uni e'tiborsiz qoldiradi va `openrouter`
+> ishlatadi — backend o'z-o'ziga so'rov yuborib cheksiz aylanmaga
+> tushmasligi uchun. `/health` dagi `provider_guard` buni ko'rsatadi.
+
 ## Arxitektura - Agentic ko'p bosqichli sikl
 
 ```

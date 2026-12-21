@@ -2,6 +2,7 @@
 Konfiguratsiya yuklovchi: .env va config.yaml fayllarini o'qiydi.
 Providerlar: Google Gemini (asosiy) va Groq (tez/ovoz uchun). OpenRouter olib tashlangan.
 """
+import logging
 import os
 import socket
 import yaml
@@ -14,6 +15,9 @@ load_dotenv(BASE_DIR / ".env")
 # Vision/chat uchun standart Gemini modeli. Yangi kalitlarda eski
 # gemini-2.5-* nomi 404 beradi, shuning uchun Skydive bilan bir xil model.
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+logger = logging.getLogger(__name__)
+_loop_guard_warned = False
 
 class Config:
     def __init__(self):
@@ -185,18 +189,40 @@ class Config:
         with open(self._path, "w", encoding="utf-8") as f:
             yaml.safe_dump(self._data, f, allow_unicode=True, sort_keys=False)
 
+    def _raw_active_provider(self) -> str:
+        """Env yoki config.yaml dagi tanlangan provider (himoyasiz)."""
+        override = os.getenv("YUNA_ACTIVE_PROVIDER", "").strip().lower()
+        if override:
+            return override
+        return str(self._data.get("active_provider", "openrouter")).lower()
+
+    @property
+    def provider_guard_active(self) -> bool:
+        """Cloud/server rejimda aylanma xavfi tufayli yuna_backend o'chirilganmi?"""
+        return self._raw_active_provider() == "yuna_backend" and (
+            self.cloud_mode or self.role == "server"
+        )
+
     @property
     def active_provider(self) -> str:
         """Asosiy LLM provider: 'openrouter' (standart), 'groq' yoki 'yuna_backend'.
 
         Muhit o'zgaruvchisi ustuvor: `YUNA_ACTIVE_PROVIDER=yuna_backend` qo'yilsa,
-        shu mashina bulutdagi backend'ga ulanadi. Bu env bulutga yuborilmaydi,
-        shuning uchun bulut backend o'z-o'ziga murojaat qilib qolmaydi.
+        shu mashina bulutdagi backend'ga ulanadi. Cloud/server rejimda esa
+        yuna_backend e'tiborsiz qoldiriladi (o'z-o'ziga so'rov, cheksiz
+        aylanma xavfi) va openrouter ishlatiladi.
         """
-        override = os.getenv("YUNA_ACTIVE_PROVIDER", "").strip().lower()
-        if override:
-            return override
-        return str(self._data.get("active_provider", "openrouter")).lower()
+        raw = self._raw_active_provider()
+        if raw == "yuna_backend" and (self.cloud_mode or self.role == "server"):
+            global _loop_guard_warned
+            if not _loop_guard_warned:
+                logger.warning(
+                    "cloud/server rejimda yuna_backend o'chirildi: "
+                    "aylanma xavfi, openrouter ishlatiladi"
+                )
+                _loop_guard_warned = True
+            return "openrouter"
+        return raw
 
     @active_provider.setter
     def active_provider(self, value: str):

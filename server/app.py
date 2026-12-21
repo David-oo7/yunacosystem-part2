@@ -264,6 +264,7 @@ def create_app() -> FastAPI:
     @application.get("/health")
     def health(request: Request):
         payload = service.health()
+        payload["provider_guard"] = config.provider_guard_active
         runner = getattr(request.app.state, "bot_runner", None)
         payload["bot"] = runner.status() if runner is not None else {
             "running": False,
