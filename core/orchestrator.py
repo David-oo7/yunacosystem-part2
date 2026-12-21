@@ -434,12 +434,38 @@ def _handle_local(text: str, user_id: int) -> AgentResult | None:
     return AgentResult(text=reply.text, source="local")
 
 
+# Ekranni ko'rib boshqarish (yuna_skydive) niyati.
+_SKYDIVE_PATTERN = re.compile(
+    r"(ekranni boshqar|skydive|\bkompyuterda\b.*\b(qil|bajar)\b)",
+    re.IGNORECASE,
+)
+
+
+def _maybe_skydive(text: str) -> AgentResult | None:
+    """Niyat Skydive agentiga tegishli bo'lsa, uni ishga soladi."""
+    if not text or not _SKYDIVE_PATTERN.search(text):
+        return None
+    try:
+        from yuna_skydive import run_task
+
+        answer = run_task(text)
+    except Exception:  # noqa: BLE001 - Skydive ishlamasa oddiy oqim davom etadi
+        logger.exception("Skydive agentida xato")
+        return None
+    return AgentResult(text=answer, source="skydive")
+
+
 def process_message(user_id: int, text: str, origin: str = "telegram") -> AgentResult:
     # Kompanion ekran qulfi ochiq bo'lsa, hech qanday buyruq bajarilmaydi.
     from core import lock_request
 
     if lock_request.screen_locked():
         return AgentResult(text=lock_request.LOCKED_MESSAGE)
+    skydive_result = _maybe_skydive(text)
+    if skydive_result is not None:
+        db.add_message(user_id, "user", text)
+        db.add_message(user_id, "assistant", skydive_result.text)
+        return skydive_result
     db.add_message(user_id, "user", text)
 
     # 1) Lokal javoblar (matn normallashtirish + intent + action).

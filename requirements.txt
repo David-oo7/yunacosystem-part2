@@ -37,3 +37,9 @@ comtypes>=1.4.1
 screen-brightness-control>=0.22.0
 pyperclip>=1.9.0
 winotify>=1.1.0
+
+# yuna_skydive: ekranni ko'rib boshqaradigan agent.
+pynput>=1.7.6
+pywin32>=306
+google-genai>=1.0.0
+PySide6>=6.6.0

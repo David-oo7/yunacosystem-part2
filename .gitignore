@@ -83,3 +83,5 @@ companion_desktop/intruders.log
 .tmpcheck/
 GameBooster/
 secrets/
+# Yuna Skydive loglari (lokal loglar commit qilinmaydi)
+/logs/
