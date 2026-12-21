@@ -83,5 +83,6 @@ companion_desktop/intruders.log
 .tmpcheck/
 GameBooster/
 secrets/
-# Yuna Skydive loglari (lokal loglar commit qilinmaydi)
+# Yuna Skydive loglari va ON/OFF holati (lokal)
 /logs/
+memory/skydive_state.json

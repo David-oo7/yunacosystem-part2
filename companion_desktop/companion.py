@@ -2204,6 +2204,35 @@ class Companion(QWidget):
         self.save_cfg()
         self.show_bubble("Musiqani tinglash: " + ("yoqilgan" if self.listen_music else "o'chirilgan"))
 
+    # ---- Skydive ON/OFF (kompanion bo'limi) ----
+    def skydive_enabled(self) -> bool:
+        try:
+            from yuna_skydive import state as skydive_state
+            return bool(skydive_state.is_enabled())
+        except Exception:
+            return False
+
+    def set_skydive(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        try:
+            from yuna_skydive import state as skydive_state
+            skydive_state.set_enabled(enabled)
+            if not enabled:
+                try:
+                    from yuna_skydive import stop_task
+                    stop_task()
+                except Exception:
+                    pass
+        except Exception:
+            self.show_bubble("Skydive holatini saqlab bo'lmadi.")
+            return
+        self.cfg["skydive_enabled"] = enabled
+        self.save_cfg()
+        self.show_bubble(
+            "Skydive: ON (yoqilgan)" if enabled else "Skydive: OFF (o'chirilgan)"
+        )
+        self.set_emotion("happy" if enabled else "neutral", dur=3, say=False)
+
     def _music_check(self):
         if not self.listen_music or self._listen_worker is not None:
             return
@@ -2902,6 +2931,20 @@ def build_menu(w, tray_mode=False):
     listen.setChecked(w.listen_music)
     listen.toggled.connect(w.set_listen)
     m.addAction(listen)
+    # ---- Skydive bo'limi: ON / OFF ----
+    skydive_on = w.skydive_enabled()
+    sk = m.addMenu("🤖 Skydive: " + ("ON" if skydive_on else "OFF"))
+    sk.setStyleSheet(MENU_CSS)
+    act_on = QAction("Skydive ON", sk)
+    act_on.setCheckable(True)
+    act_on.setChecked(skydive_on)
+    act_on.triggered.connect(lambda _=False: w.set_skydive(True))
+    sk.addAction(act_on)
+    act_off = QAction("Skydive OFF", sk)
+    act_off.setCheckable(True)
+    act_off.setChecked(not skydive_on)
+    act_off.triggered.connect(lambda _=False: w.set_skydive(False))
+    sk.addAction(act_off)
     m.addAction("Eslatma qo'shish").triggered.connect(w.open_reminder_dialog)
     m.addAction("Eslatmalarni ko'rish").triggered.connect(w.open_reminder_list)
     m.addAction("⏰ Uyg'onish rejasi").triggered.connect(w.open_wake_schedule)

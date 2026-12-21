@@ -446,6 +446,13 @@ def _maybe_skydive(text: str) -> AgentResult | None:
     if not text or not _SKYDIVE_PATTERN.search(text):
         return None
     try:
+        from yuna_skydive import state as skydive_state
+
+        if not skydive_state.is_enabled():
+            return None
+    except Exception:  # noqa: BLE001 - holat fayli o'qilmasa ham davom etamiz
+        pass
+    try:
         from yuna_skydive import run_task
 
         answer = run_task(text)

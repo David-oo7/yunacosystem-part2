@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import threading
 
+from . import state
 from .agent import SkydiveAgent, TaskResult
 from .config import ConfigError, SkydiveConfig, load_config
 
@@ -16,6 +17,7 @@ __all__ = [
     "run_task",
     "update_task",
     "stop_task",
+    "state",
     "SkydiveAgent",
     "TaskResult",
     "SkydiveConfig",
