@@ -1,10 +1,10 @@
 {
-  "x": 1350,
-  "y": 23,
+  "x": 1462,
+  "y": -163,
   "scale": 0.75,
   "on_top": true,
   "voice_enabled": true,
-  "listen_music": false,
+  "listen_music": true,
   "user_name": "Doston",
   "companion_name": "",
   "idle_sleep_seconds": 180
