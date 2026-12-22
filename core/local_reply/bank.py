@@ -35,9 +35,12 @@ class Bank:
         self._cache[name] = data
         return data
 
-    def variants(self, intent: str, lang: str = "uz") -> list[str]:
+    def variants(self, intent: str, lang: str = "uz", fallback: bool = True) -> list[str]:
         """Niyat bo'yicha javob variantlari (til fayli, keyin o'zbekcha)."""
-        for name in (f"{lang}.json", "uz.json"):
+        names = [f"{lang}.json"]
+        if fallback and lang != "uz":
+            names.append("uz.json")
+        for name in names:
             data = self._load(name)
             items = data.get(intent)
             if items:
@@ -65,8 +68,8 @@ def _load(name: str) -> dict:
     return _default._load(name)
 
 
-def variants(intent: str, lang: str = "uz") -> list[str]:
-    return _default.variants(intent, lang)
+def variants(intent: str, lang: str = "uz", fallback: bool = True) -> list[str]:
+    return _default.variants(intent, lang, fallback=fallback)
 
 
 def custom_reply(text: str) -> tuple[str, str] | None:

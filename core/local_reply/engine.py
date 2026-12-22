@@ -1,14 +1,15 @@
-"""Lokal javob dvigateli: guard -> injection -> niyat -> profil -> unknown.
+"""Lokal javob dvigateli: guard -> injection -> niyat -> profil -> LRN -> unknown.
 
 Dvigatel bank, holat va profildan parametrlanadi: userbot va kompanion
-o'z banklari bilan bir xil mantiqdan foydalanadi.
+o'z banklari bilan bir xil mantiqdan foydalanadi. LRN (4000 javob, 20
+kategoriya) mavjud banklar yonida ishlaydi va ularni almashtirmaydi.
 """
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass
 
-from core.local_reply import bank, guard, intents, profile, state
+from core.local_reply import bank, guard, intents, lrn, profile, state
 from core.local_reply.normalize import detect_language, normalize
 
 # "sen" deb yozganlarga "sen" deb javob beramiz; notanishga - "siz".
@@ -91,7 +92,7 @@ def _greeting_key(norm: str, now: float | None) -> str:
 
 
 class LocalReplyEngine:
-    """Guard -> niyat -> profil -> unknown zanjiri (bank/holat bilan)."""
+    """Guard -> niyat -> profil -> LRN -> unknown zanjiri (bank/holat bilan)."""
 
     def __init__(self, bank_obj=None, state_obj=None):
         self.bank = bank_obj or bank
@@ -99,12 +100,28 @@ class LocalReplyEngine:
 
     def _local_reply(self, peer_id: int, key: str, lang: str, intent: str,
                      kind: str = "local", notify: bool = False,
-                     norm: str = "") -> LocalReply | None:
-        options = self.bank.variants(key, lang)
+                     norm: str = "", fallback: bool | None = None) -> LocalReply | None:
+        # Ingliz tili uchun o'zbekcha bankka qaytmaymiz: LRN dinamik shabloni ishlaydi.
+        if fallback is None:
+            fallback = lang != "en"
+        options = self.bank.variants(key, lang, fallback=fallback)
         if not options:
             return None
         choice = self.state.pick_variant(peer_id, options)
         return LocalReply(kind, _format(choice, norm), intent, notify)
+
+    def _lrn_reply(
+        self, peer_id: int, body: str, now: float | None, lang: str
+    ) -> LocalReply | None:
+        try:
+            result = lrn.respond(
+                body, peer_id=peer_id, now=now, lang=lang, learn=False
+            )
+        except Exception:  # noqa: BLE001 - LRN xatosi lokal javobni to'xtatmasin
+            return None
+        if result is None or not result.text:
+            return None
+        return LocalReply("local", result.text, result.intent, False)
 
     def get_local_reply(
         self,
@@ -112,6 +129,8 @@ class LocalReplyEngine:
         peer_id: int = 0,
         now: float | None = None,
         owner_id: int | None = None,
+        *,
+        is_private: bool = False,
     ) -> LocalReply | None:
         """Lokal javob qaytaradi. None -> javob berilmaydi (jim qolamiz)."""
         if not self.state.enabled():
@@ -124,12 +143,18 @@ class LocalReplyEngine:
         lang = detect_language(body)
         is_owner = bool(owner_id and peer_id and int(peer_id) == int(owner_id))
 
+        # Uslub o'rganish: xabar tahlili barcha lokal yo'llar uchun (bir marta).
+        try:
+            lrn.observe(peer_id, body, is_private=is_private, now=now)
+        except Exception:  # noqa: BLE001 - kuzatuv xatosi javobga ta'sir qilmasin
+            pass
+
         reason = guard.blocked_reason(body)
         if reason:
             if reason in guard.CRISIS_KINDS:
                 reply = self._local_reply(
                     peer_id, f"crisis_{reason}", lang, f"crisis_{reason}",
-                    notify=True, norm=normalize(body),
+                    notify=True, norm=normalize(body), fallback=True,
                 )
                 if reply is not None:
                     return reply
@@ -144,7 +169,7 @@ class LocalReplyEngine:
         if guard.injection_attempt(body):
             reply = self._local_reply(
                 peer_id, "injection_refused", lang, "injection_refused",
-                notify=True, norm=normalize(body),
+                notify=True, norm=normalize(body), fallback=True,
             )
             if reply is not None:
                 return reply
@@ -176,26 +201,36 @@ class LocalReplyEngine:
             if fact.visibility == "yopiq":
                 reply = self._local_reply(
                     peer_id, "closed_refusal", lang, "closed_refusal",
-                    notify=True, norm=norm,
+                    notify=True, norm=norm, fallback=True,
                 )
                 if reply is not None:
                     return reply
             reply = self._local_reply(
-                peer_id, "limited_refusal", lang, "limited_refusal", norm=norm
+                peer_id, "limited_refusal", lang, "limited_refusal", norm=norm,
+                fallback=True,
             )
             if reply is not None:
                 return reply
 
         if profile.is_owner_question(norm):
             reply = self._local_reply(
-                peer_id, "absent_fact", lang, "absent_fact", norm=norm
+                peer_id, "absent_fact", lang, "absent_fact", norm=norm,
+                fallback=True,
             )
             if reply is not None:
                 return reply
 
+        # LRN: 4000 statik javob, dinamik shablonlar va kontekstli javoblar.
+        reply = self._lrn_reply(peer_id, body, now, lang)
+        if reply is not None:
+            self.state.reset_unknown(peer_id)
+            return reply
+
         count = self.state.bump_unknown(peer_id)
         key = "unknown" if count <= 2 else "unknown_after"
-        reply = self._local_reply(peer_id, key, lang, key, kind="hold", norm=norm)
+        reply = self._local_reply(
+            peer_id, key, lang, key, kind="hold", norm=norm, fallback=True
+        )
         if reply is not None:
             return reply
         return LocalReply(
@@ -217,6 +252,10 @@ class LocalReplyEngine:
             lines.append(f"Oxirgi xato: {info['last_ai_error'][:120]}")
         enabled_text = "ha" if self.state.enabled() else "yo'q"
         lines.append(f"Yoqilgan: {enabled_text}")
+        try:
+            lines.append(lrn.status_text())
+        except Exception:  # noqa: BLE001 - holat matni yiqilmasin
+            pass
         return "\n".join(lines)
 
 

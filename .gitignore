@@ -72,3 +72,6 @@ secrets/
 # Yuna Skydive loglari va ON/OFF holati (lokal)
 /logs/
 memory/skydive_state.json
+
+# LRN foydalanuvchi konteksti (runtime xotira).
+memory/lrn_context.json

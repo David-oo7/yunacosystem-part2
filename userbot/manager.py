@@ -557,6 +557,13 @@ def _generate_reply(
                 _note_ai_reply_ok()
                 if local_state.on_ai_success():
                     _notify(owner, "✅ AI tiklandi. Odatdagi rejimga qaytdim.")
+                # Uslub o'rganish: AI javob bergan xabarlar ham hisobga olinadi.
+                try:
+                    from core.local_reply import lrn
+
+                    lrn.observe(peer_id, text)
+                except Exception:  # noqa: BLE001 - kuzatuv javobga ta'sir qilmasin
+                    pass
                 return body, "ai"
 
         if local_state.on_ai_failure(last_error):

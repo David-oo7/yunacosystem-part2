@@ -5,5 +5,9 @@ Ikki bank ishlatiladi:
   - kompanion — egasiga (Yuki / Dinora uslubi) -> companion_desktop/local_replies/
 """
 from core.local_reply.engine import LocalReply, LocalReplyEngine, get_local_reply
+from core.local_reply.lrn import LRNEngine, LRNReply, get_lrn
 
-__all__ = ["LocalReply", "LocalReplyEngine", "get_local_reply"]
+__all__ = [
+    "LocalReply", "LocalReplyEngine", "LRNEngine", "LRNReply",
+    "get_local_reply", "get_lrn",
+]
