@@ -7,8 +7,8 @@ import math
 import random
 import sys
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import (QColor, QImage, QLinearGradient, QPainter,
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (QColor, QFont, QImage, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPolygonF)
 
 CYAN, PINK, MAGENTA, YELLOW = "#19f2ff", "#ff4fa3", "#ff2a8a", "#f5ee3b"
