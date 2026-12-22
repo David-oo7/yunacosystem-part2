@@ -1,8 +1,8 @@
 """
-Yuna — Android va Windows uchun yagona backend server (FastAPI).
+Yuna — Windows va Telegram uchun backend server (FastAPI).
 
 Bir jarayonda:
-  - REST API (`/api/v1/...`) — Android launcher va Windows kompanion uchun.
+  - REST API (`/api/v1/...`) — Windows kompanion va tashqi mijozlar uchun.
   - WebSocket (`/ws/chat`) — real-time suhbat.
   - Telegram bot — server ishga tushganda avtomatik (polling yoki webhook).
 
@@ -61,7 +61,7 @@ class ConfirmRequest(BaseModel):
 
 
 class OpenAIChatRequest(BaseModel):
-    """OpenAI-mos `/v1/chat/completions` so'rovi (Android/Windows mijozlar)."""
+    """OpenAI-mos `/v1/chat/completions` so'rovi (Windows mijozlar/userbot)."""
 
     model: str = "yuna"
     messages: list[dict] = Field(default_factory=list)
@@ -103,7 +103,7 @@ def require_cron_or_api_key(
     authorization: str | None = Header(default=None),
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> None:
-    """Vercel Cron (`CRON_SECRET`) yoki `BACKEND_API_KEY` orqali himoya."""
+    """Cron (`CRON_SECRET`) yoki `BACKEND_API_KEY` orqali himoya."""
     cron_secret = os.getenv("CRON_SECRET", "").strip()
     api_key = config.backend_api_key
     if not cron_secret and not api_key:
@@ -171,7 +171,11 @@ def _openai_stream(text: str, model: str, completion_id: str, created: int):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Cloud (Vercel) rejimida SQLite faqat /tmp da yoziladi.
+    if config.cloud_mode and not config.backend_api_key:
+        raise RuntimeError(
+            "BACKEND_API_KEY bo'sh - cloud server API kalitsiz ishga tushmaydi"
+        )
+    # Cloud (Render) rejimida SQLite faqat /tmp da yoziladi.
     if config.cloud_mode and not config.supabase_configured:
         config._data = {**config._data, "db_path": "/tmp/yuna-agent.db"}
     try:
@@ -226,7 +230,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     application = FastAPI(
         title="Yuna Backend",
-        description="Android va Windows ilovalari uchun yagona API + Telegram bot.",
+        description="Windows ilovalari va userbot uchun API + Telegram bot.",
         version="1.0.0",
         lifespan=lifespan,
     )
@@ -294,7 +298,7 @@ def create_app() -> FastAPI:
         )
         return ChatResponse(**result)
 
-    # --- OpenAI-mos ko'prik: Android "Maxsus" provayder + Windows mijoz ----
+    # --- OpenAI-mos ko'prik: Windows mijoz + userbot provayderi ----
     @application.get("/v1/models")
     def openai_models():
         return {
@@ -313,15 +317,26 @@ def create_app() -> FastAPI:
         "/v1/chat/completions",
         dependencies=[Depends(require_api_key)],
     )
-    async def openai_chat(payload: OpenAIChatRequest):
+    async def openai_chat(
+        payload: OpenAIChatRequest,
+        x_yuna_origin: str = Header(default="", alias="X-Yuna-Origin"),
+    ):
         user_id = _resolve_user(None)
-        result = await asyncio.to_thread(
-            service.openai_chat,
-            payload.messages,
-            user_id,
-            payload.tools,
-            payload.model or "yuna",
-        )
+        origin = (x_yuna_origin or "api").strip().lower()[:32] or "api"
+        try:
+            result = await asyncio.to_thread(
+                service.openai_chat,
+                payload.messages,
+                user_id,
+                payload.tools,
+                payload.model or "yuna",
+                origin,
+            )
+        except service.LLMUnavailableError as exc:
+            logger.warning("AI javob bera olmadi (503): %s", str(exc)[:200])
+            raise HTTPException(
+                status_code=503, detail="AI xizmati vaqtincha ishlamayapti"
+            ) from exc
         completion_id = "chatcmpl-" + uuid.uuid4().hex
         created = int(time.time())
         model = result.get("model") or payload.model or "yuna"
@@ -342,7 +357,7 @@ def create_app() -> FastAPI:
     async def vision_describe(payload: VisionRequest):
         """Rasmni backend'dagi vision model bilan tahlil qiladi.
 
-        Windows/Android mijozlar rasmni shu yo'l orqali yuboradi; backenda
+        Windows mijozlari rasmni shu yo'l orqali yuboradi; backenda
         rasm ko'riladi, mijozda vision API kaliti kerak bo'lmaydi.
         """
         try:
@@ -504,6 +519,10 @@ app = create_app()
 
 
 def run() -> None:
+    if config.cloud_mode and not config.backend_api_key:
+        raise SystemExit(
+            "BACKEND_API_KEY bo'sh - cloud server API kalitsiz ishga tushmaydi"
+        )
     import uvicorn
 
     uvicorn.run(

@@ -2,7 +2,7 @@
 Ishga tushirish nuqtasi: `python main.py`
 Rol (AELIRA_ROLE) ga qarab:
   - hub    : Telegram bot + LLM + mahalliy tool'lar (bitta kompyuter).
-  - server : bitta backend — REST/WS API (Android + Windows) + Telegram bot.
+  - server : bitta backend — REST/WS API (Windows va boshqa mijozlar) + Telegram bot.
 """
 import logging
 import sys
@@ -26,13 +26,18 @@ def check_config():
     """Rolga mos konfiguratsiya tekshiruvi. FATAL muammolar ro'yxatini qaytaradi
     (bular bo'lsa ishga tushirish to'xtaydi)."""
     problems = []
-    if config.role == "server":
+    if config.role == "server" or config.cloud_mode:
         # Backend uchun LLM kaliti shart (suhbat ishlashi uchun).
         api_key, _model, env_name = _active_key_and_model()
         if not api_key:
             problems.append(
                 f"{env_name} .env faylida to'ldirilmagan (backend server uchun "
                 f"LLM kaliti kerak; faol provider: {config.active_provider})"
+            )
+        # Cloud'da API kalitsiz ochiq qolmasin.
+        if config.cloud_mode and not config.backend_api_key:
+            problems.append(
+                "BACKEND_API_KEY bo'sh - cloud server API kalitsiz ishga tushmaydi"
             )
         return problems
 

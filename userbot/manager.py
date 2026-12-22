@@ -28,7 +28,7 @@ from userbot.logic import (
     split_reply,
     with_intro,
 )
-from userbot.rules import FALLBACK_REPLY, USERBOT_RULES, detect_alerts, report_text
+from userbot.rules import USERBOT_RULES, detect_alerts, report_text
 
 logger = logging.getLogger(__name__)
 
@@ -525,27 +525,39 @@ def _generate_reply(
     if not skip_ai:
         if local_state.mode() == local_state.MODE_LOCAL:
             local_state.mark_probe()
-        from providers.factory import get_active_provider
+        provider = None
+        try:
+            from providers.factory import get_active_provider
 
-        provider = get_active_provider()
-        for attempt in (0, 1):
-            try:
-                response = _chat_with_timeout(provider, messages, local_state.ai_timeout())
-                body = (getattr(response, "text", "") or "").strip()
-                if not body or looks_like_error_reply(body):
-                    raise RuntimeError("bo'sh yoki xato javob")
-            except Exception as exc:  # noqa: BLE001 - keyingi urinish/lokal rejim
-                last_error = _error_reason(exc)
-                logger.warning(
-                    "Userbot AI xatosi (%s): %s", last_error, str(exc)[:160]
-                )
-                if attempt == 0:
-                    time.sleep(1.0)
-                continue
-            _note_ai_reply_ok()
-            if local_state.on_ai_success():
-                _notify(owner, "✅ AI tiklandi. Odatdagi rejimga qaytdim.")
-            return body, "ai"
+            provider = get_active_provider()
+            if hasattr(provider, "set_origin"):
+                provider.set_origin("userbot")
+        except Exception as exc:  # noqa: BLE001 - provider yaratilmasa lokal rejim
+            last_error = _error_reason(exc)
+            logger.warning(
+                "Userbot AI provider yaratilmadi (%s): %s", last_error, str(exc)[:160]
+            )
+        if provider is not None:
+            for attempt in (0, 1):
+                try:
+                    response = _chat_with_timeout(
+                        provider, messages, local_state.ai_timeout()
+                    )
+                    body = (getattr(response, "text", "") or "").strip()
+                    if not body or looks_like_error_reply(body):
+                        raise RuntimeError("bo'sh yoki xato javob")
+                except Exception as exc:  # noqa: BLE001 - keyingi urinish/lokal rejim
+                    last_error = _error_reason(exc)
+                    logger.warning(
+                        "Userbot AI xatosi (%s): %s", last_error, str(exc)[:160]
+                    )
+                    if attempt == 0:
+                        time.sleep(1.0)
+                    continue
+                _note_ai_reply_ok()
+                if local_state.on_ai_success():
+                    _notify(owner, "✅ AI tiklandi. Odatdagi rejimga qaytdim.")
+                return body, "ai"
 
         if local_state.on_ai_failure(last_error):
             _notify(

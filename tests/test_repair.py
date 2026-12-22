@@ -21,7 +21,7 @@ class ScopeTestCase(unittest.TestCase):
         self.assertIn(".env", reason)
 
     def test_forbidden_safety_and_rules(self):
-        for path in ("core/safety.py", "userbot/rules.py", "launcher_app/app.kt"):
+        for path in ("core/safety.py", "userbot/rules.py"):
             ok, _reason, _ = repair.check_scope([path], 1)
             self.assertFalse(ok, path)
 

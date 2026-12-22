@@ -4,11 +4,11 @@ Backend xizmat qatlami: REST/WS marshrutlari va biznes-logika orasidagi ko'prik.
 Ikki rejim:
   - **to'liq (lokal/Windows)**: `core.orchestrator` — barcha tool'lar, xotira,
     xavfsizlik tasdiqlari va lokal javoblar tizimi.
-  - **cloud (Vercel)**: `core.local_responses` + LLM provider. Windows tool'lari
-    yo'q (serverless muhitda ular mavjud emas), lekin suhbat ishlaydi.
+  - **cloud**: `core.local_responses` + LLM provider. Windows tool'lari
+    yo'q (cloud muhitda ular mavjud emas), lekin suhbat ishlaydi.
 
 Og'ir modullar (orchestrator, tools) ataylab funksiya ichida import
-qilinadi — shu tufayli Vercel'da Windows'ga xos kutubxonalar yuklanmaydi.
+qilinadi — shu tufayli cloud'da Windows'ga xos kutubxonalar yuklanmaydi.
 """
 from __future__ import annotations
 
@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
 
 _STARTED_AT = time.time()
 
+
+class LLMUnavailableError(RuntimeError):
+    """AI javob bera olmadi (HTTP qatlami 503 qaytaradi)."""
+
 _CLOUD_SYSTEM_PROMPT = """\
 Sen YUNASAN — Dostonning shaxsiy AI yordamchisi. Isming: Yuna.
 Sen Dostonning shaxsiy AI yordamchisisan — qisqa, jonli va aniq ohangda gapirasan.
@@ -36,6 +40,10 @@ yo'q. Bunday so'rovda buni ochiq ayt va oddiy maslahat ber.
 def _basename_files(files: list[str]) -> list[str]:
     """Mijozga to'liq Windows yo'lini oshkor qilmaymiz."""
     return [Path(path).name for path in files or []]
+
+
+def _is_userbot_origin(origin: str) -> bool:
+    return (origin or "").strip().lower() == "userbot"
 
 
 def _safe_error_answer(text: str) -> str:
@@ -82,14 +90,16 @@ def chat(user_id: int, text: str, origin: str = "api") -> dict:
 
 
 def _cloud_chat(user_id: int, text: str, origin: str = "api") -> dict:
-    """Serverless (Vercel) rejim: lokal javob yoki to'g'ridan-to'g'ri LLM."""
+    """Cloud rejim: lokal javob yoki to'g'ridan-to'g'ri LLM."""
     from core import local_responses
 
-    try:
-        reply = local_responses.respond(text)
-    except Exception:
-        logger.exception("Lokal javob moduli xatosi (cloud)")
-        reply = None
+    reply = None
+    if not _is_userbot_origin(origin):
+        try:
+            reply = local_responses.respond(text)
+        except Exception:
+            logger.exception("Lokal javob moduli xatosi (cloud)")
+            reply = None
     if reply is not None:
         return {
             "text": reply.text,
@@ -157,8 +167,8 @@ def _cloud_chat(user_id: int, text: str, origin: str = "api") -> dict:
 # ---------------------------------------------------------------------------
 # OpenAI-mos ko'prik (/v1/chat/completions)
 #
-# Android ilova "Maxsus" AI provayder sifatida shu backend'ga ulanadi:
-#   base URL = https://<loyiha>.vercel.app/v1
+# Windows ilovasi va userbot "Maxsus" AI provayder sifatida shu backend'ga ulanadi:
+#   base URL = https://<backend>/v1
 #   model    = yuna
 #   kalit    = BACKEND_API_KEY
 # Windows ilovasi ham xuddi shu yo'l orqali ishlaydi
@@ -210,7 +220,7 @@ def _normalize_messages(messages: list[dict]) -> list[dict]:
 def describe_image(image_data_url: str, prompt: str = "") -> str:
     """Backend tomonida data-URL rasmini vision model bilan tahlil qiladi.
 
-    Cloud (Vercel) rejimida ham ishlaydi: `providers.vision` OpenRouter/Gemini
+    Cloud rejimida ham ishlaydi: `providers.vision` OpenRouter/Gemini
     vision modellarini tanlaydi, `yuna_backend` o'z-o'ziga murojaat qilmaydi.
     Xato bo'lsa RuntimeError/ValueError ko'tariladi - HTTP qatlami buni 502
     qilib qaytaradi, mijoz esa keyingi modelga o'tadi.
@@ -230,7 +240,7 @@ def describe_image(image_data_url: str, prompt: str = "") -> str:
     question = (prompt or "").strip() or (
         "Bu rasmda nima bor? O'zbek tilida qisqa va tushunarli tushuntir."
     )
-    # Vercel funksiyasining 60s limitidan oldin tugashi uchun 45s.
+    # Uzoq kutishning oldini olish uchun 45s.
     return vision.describe(image, question, timeout=45.0)
 
 
@@ -258,8 +268,13 @@ def _cloud_openai_completion(
     tools: list[dict] | None,
     model: str,
     user_id: int = 0,
+    origin: str = "api",
 ) -> dict:
-    """Serverless rejimda OpenAI-mos so'rovni bajaradi."""
+    """Serverless rejimda OpenAI-mos so'rovni bajaradi.
+
+    AI javob bera olmasa `LLMUnavailableError` ko'taradi (HTTP 503) —
+    tayyor matn qaytarmaydi, shunda mijoz/userbot lokal javobga o'tadi.
+    """
     from core.rules import YUNA_RULES
     from core import response_controller
     from memory import layered_memory
@@ -271,7 +286,11 @@ def _cloud_openai_completion(
     except Exception:
         logger.exception("OpenAI ko'prigi xotira yuklash xatosi")
 
-    provider = get_provider()
+    try:
+        provider = get_provider()
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("OpenAI ko'prigi provider yaratilmadi")
+        raise LLMUnavailableError(f"provider yaratilmadi: {exc}") from exc
 
     # Tool'li rejim: model o'zi qaror qilsin (lokal intent aralashmaydi).
     if tools:
@@ -286,14 +305,9 @@ def _cloud_openai_completion(
             ]
         try:
             response = provider.chat(messages, tools=tools)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             logger.exception("Cloud tool-LLM chaqiruvi muvaffaqiyatsiz")
-            return {
-                "text": _safe_error_answer(text),
-                "tool_calls": [],
-                "model": model,
-                "source": "local",
-            }
+            raise LLMUnavailableError(f"tool-LLM xatosi: {exc}") from exc
         return {
             "text": (response.text or "").strip(),
             "tool_calls": _openai_tool_calls(getattr(response, "tool_calls", [])),
@@ -302,8 +316,10 @@ def _cloud_openai_completion(
         }
 
     # Oddiy suhbat: birinchi xabar bo'lsa lokal javob tezroq va bepul.
+    # Userbot so'rovlarida backend lokal javobi ishlatilmaydi - userbot o'z
+    # bankidan javob beradi.
     user_turns = sum(1 for m in messages if m.get("role") == "user")
-    if user_turns <= 1:
+    if user_turns <= 1 and not _is_userbot_origin(origin):
         from core import local_responses
 
         try:
@@ -343,16 +359,20 @@ def _cloud_openai_completion(
         answer = response_controller.refine_response(
             (response.text or "").strip(), plan=plan, history=prior_hist
         )
-        if answer and text:
+        if not answer:
+            raise LLMUnavailableError("bo'sh javob")
+        if text:
             try:
                 layered_memory.record_conversation_turn(user_id, text, answer)
             except Exception:
                 logger.exception("OpenAI ko'prigi kunlik xotira yozish xatosi")
-    except Exception:  # noqa: BLE001
+    except LLMUnavailableError:
+        raise
+    except Exception as exc:  # noqa: BLE001
         logger.exception("Cloud LLM chaqiruvi muvaffaqiyatsiz (openai bridge)")
-        answer = _safe_error_answer(text)
+        raise LLMUnavailableError(f"LLM xatosi: {exc}") from exc
     return {
-        "text": answer or "(bo'sh javob)",
+        "text": answer,
         "tool_calls": [],
         "model": (getattr(response, "model", "") if response is not None else "") or model,
         "source": "llm",
@@ -364,12 +384,14 @@ def openai_chat(
     user_id: int = 0,
     tools: list[dict] | None = None,
     model: str = "yuna",
+    origin: str = "api",
 ) -> dict:
     """
-    Android/Windows uchun OpenAI-mos suhbat ko'prigi.
+    Windows mijozlar va userbot uchun OpenAI-mos suhbat ko'prigi.
 
     Qaytaradi: `{text, tool_calls, model, source}` — HTTP qatlami buni
-    OpenAI `chat.completion` javobiga o'raydi.
+    OpenAI `chat.completion` javobiga o'raydi. AI ishlamasa
+    `LLMUnavailableError` ko'tariladi (HTTP 503).
     """
     normalized = _normalize_messages(messages)
     text = _last_user_text(normalized)
@@ -378,15 +400,14 @@ def openai_chat(
 
     if config.cloud_mode and not config.agent_bridge:
         try:
-            return _cloud_openai_completion(normalized, text, tools, model, user_id=user_id)
-        except Exception:  # noqa: BLE001
+            return _cloud_openai_completion(
+                normalized, text, tools, model, user_id=user_id, origin=origin
+            )
+        except LLMUnavailableError:
+            raise
+        except Exception as exc:  # noqa: BLE001
             logger.exception("OpenAI ko'prigi xatosi")
-            return {
-                "text": _safe_error_answer(text),
-                "tool_calls": [],
-                "model": model,
-                "source": "local",
-            }
+            raise LLMUnavailableError(str(exc)) from exc
 
     from core.orchestrator import process_message
 

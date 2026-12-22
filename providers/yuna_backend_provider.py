@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 
 import httpx
 
@@ -49,8 +50,13 @@ class YunaBackendProvider(LLMProvider):
         self.model = (model or DEFAULT_MODEL).strip() or DEFAULT_MODEL
         self.timeout = timeout
         self._transport = transport
+        self.origin = os.getenv("YUNA_BACKEND_ORIGIN", "").strip()
 
     # -- yordamchilar -------------------------------------------------------
+
+    def set_origin(self, origin: str) -> None:
+        """So'rov manbasini belgilaydi (masalan, 'userbot')."""
+        self.origin = (origin or "").strip()
 
     def _url(self, path: str) -> str:
         return f"{self.base_url}{path}"
@@ -59,6 +65,8 @@ class YunaBackendProvider(LLMProvider):
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        if self.origin:
+            headers["X-Yuna-Origin"] = self.origin
         return headers
 
     def _client(self) -> httpx.Client:
@@ -95,9 +103,12 @@ class YunaBackendProvider(LLMProvider):
                 response.raise_for_status()
                 data = response.json()
         except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code if exc.response is not None else 0
             detail = exc.response.text[:300] if exc.response is not None else ""
+            # 503 - AI javob bera olmadi; xato sifatida ko'rsatamiz, shunda
+            # userbot/kompanion lokal javobga o'tadi.
             raise RuntimeError(
-                f"Yuna backend xatosi ({exc.response.status_code}): {detail}"
+                f"Yuna backend xatosi ({status}): {detail}"
             ) from exc
         except httpx.HTTPError as exc:
             raise RuntimeError(f"Yuna backendga ulanib bo'lmadi: {exc}") from exc

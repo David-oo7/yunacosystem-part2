@@ -106,7 +106,7 @@ services:
         sync: false
 
   # --- ESKI (yuna-cloud ishga tushgach o'chiriladi) ---
-  # Backend: Android/Windows mijozlar va userbot shu yerga murojaat qiladi.
+  # Backend: Windows mijozlar va userbot shu yerga murojaat qiladi.
   - type: web
     name: yuna-backend
     runtime: python
@@ -130,7 +130,7 @@ services:
         value: openrouter
       - key: OPENROUTER_API_KEY
         sync: false
-      # Mijozlar shu kalit bilan kiradi (Windows/Android).
+      # Mijozlar shu kalit bilan kiradi (Windows).
       - key: BACKEND_API_KEY
         sync: false
       # Ruxsat etilgan foydalanuvchi (dashboard bilan bir xil).

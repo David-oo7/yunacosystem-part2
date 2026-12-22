@@ -45,19 +45,6 @@ companion_desktop/.companion_alive
 # Qulf ekrani fon videosi - ixtiyoriy (topilmasa gradient fon qoladi), ~440 MB
 companion_desktop/lock_bg.mp4
 companion_desktop/lock_bg/
-# Yuna Launcher (launcher_app) - build chiqindilari va lokal sozlamalar:
-launcher_app/.gradle/
-launcher_app/.kotlin/
-launcher_app/build/
-launcher_app/app/build/
-launcher_app/local.properties
-launcher_app/*.keystore
-launcher_app/*.jks
-# App/sinxov APKlari qayta yasaladi (commit qilinmaydi):
-/*.apk
-/launcher_app/*.apk
-/YunaLauncher*.apk
-
 # Vaqtinchalik yordamchi skriptlar va brend almashtirish zaxirasi:
 /_tmp_*
 /_backup_*
@@ -66,7 +53,6 @@ memory/*.lock
 # O'rnatuvchi yozadigan python yo'li - har mashinada boshqacha
 scripts/.python_path
 
-.vercel
 .env*
 
 # Chat ilovasidan saqlangan fayllar (shaxsiy rasmlar)

@@ -43,7 +43,6 @@ FORBIDDEN_PREFIXES = (
     "cloud/agent_hub.py",
     "userbot/rules.py",
     "companion_desktop/",
-    "launcher_app/",
     "scripts/",
     "memory/",
     "secrets/",

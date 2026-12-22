@@ -1,5 +1,5 @@
 # Bitta cloud xizmat (yuna-cloud) uchun to'plam.
-# Ichida: FastAPI (health + Android/Windows API) + Telegram bot + userbot +
+# Ichida: FastAPI (health + Windows API) + Telegram bot + userbot +
 # laptop agent shlyuzi. Windows-only paketlar (mss, opencv, pycaw) bu yerda YO'Q.
 fastapi>=0.115,<1
 uvicorn[standard]>=0.30,<1

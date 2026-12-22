@@ -62,7 +62,7 @@ python main.py
 
 Telegramda `/start`.
 
-### Yagona backend server (Android + Windows + Telegram)
+### Yagona backend server (Windows + Telegram)
 
 Butun tizim uchun bitta jarayon yetarli:
 
@@ -75,7 +75,7 @@ Shu jarayon ichida: REST API (`:8788/api/v1/...`), WebSocket
 (`:8788/ws/chat`) va Telegram bot (token bo'lsa avtomatik) ishlaydi.
 Tekshirish: `http://localhost:8788/health`, hujjat: `/docs`.
 
-To'liq tafsilot, Vercel'ga deploy qilish va cheklovlar:
+To'liq tafsilot, Render'ga deploy qilish va cheklovlar:
 [DOCUMENTATION.md §13](DOCUMENTATION.md).
 
 ## Kalitlarni sozlash

@@ -120,6 +120,85 @@ class AiFirstTestCase(BaseCase):
         self.assertIn("local_fallback: sabab=auth, kategoriya=greeting", joined)
 
 
+class ProviderFailuresFallbackTestCase(BaseCase):
+    """Kalit noto'g'ri, 429, timeout, provider yaratilmadi -> lokal javob."""
+
+    def test_ai_failures_fall_back_to_local_reply(self):
+        error_texts = (
+            "401 Unauthorized",
+            "429 Too Many Requests",
+            "TimeoutError: 20 soniyada javob kelmadi",
+            "Yuna backend xatosi (503): AI xizmati vaqtincha ishlamayapti",
+        )
+
+        def make_broken(message):
+            class Broken:
+                def chat(self, messages):
+                    raise RuntimeError(message)
+
+            return Broken()
+
+        for message in error_texts:
+            with self.subTest(error=message), mock.patch.object(
+                manager.time, "sleep"
+            ), mock.patch(
+                "providers.factory.get_active_provider",
+                return_value=make_broken(message),
+            ):
+                reply, source = manager._generate_reply(
+                    "salom", peer_id=5, owner=7
+                )
+                self.assertEqual(source, "local", message)
+                self.assertTrue(reply, message)
+
+    def test_provider_creation_failure_falls_back_to_local_reply(self):
+        with mock.patch(
+            "providers.factory.get_active_provider",
+            side_effect=RuntimeError("provider yaratilmadi"),
+        ):
+            reply, source = manager._generate_reply("salom", peer_id=5, owner=7)
+        self.assertEqual(source, "local")
+        self.assertTrue(reply)
+
+    def test_yuna_backend_provider_sends_origin_and_treats_503_as_error(self):
+        import httpx
+
+        from providers.yuna_backend_provider import YunaBackendProvider
+
+        seen = {}
+
+        def ok_handler(request):
+            seen["origin"] = request.headers.get("x-yuna-origin")
+            return httpx.Response(
+                200,
+                json={
+                    "model": "yuna",
+                    "choices": [{"message": {"content": "salom"}}],
+                },
+            )
+
+        provider = YunaBackendProvider(
+            base_url="https://example.test",
+            api_key="k",
+            transport=httpx.MockTransport(ok_handler),
+        )
+        provider.set_origin("userbot")
+        provider.chat([{"role": "user", "content": "salom"}])
+        self.assertEqual(seen.get("origin"), "userbot")
+
+        def unavailable_handler(request):
+            return httpx.Response(503, json={"detail": "AI ishlamayapti"})
+
+        broken = YunaBackendProvider(
+            base_url="https://example.test",
+            api_key="",
+            transport=httpx.MockTransport(unavailable_handler),
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            broken.chat([{"role": "user", "content": "salom"}])
+        self.assertIn("503", str(ctx.exception))
+
+
 class IntentsTestCase(BaseCase):
     def test_intents_and_tone(self):
         cases = {

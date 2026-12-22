@@ -103,7 +103,7 @@ _TECHNICAL_RE = re.compile(
     r"import|syntax|compile|dastur|program|python|javascript|typescript|"
     r"html|css|sql|sqlite|postgres|supabase|api|endpoint|rest|json|yaml|"
     r"docker|git|commit|merge|branch|server|port|fastapi|pyside|qt|"
-    r"android|kotlin|gradle|pip|npm|pytest|test|refactor|algoritm|"
+    r"pip|npm|pytest|test|refactor|algoritm|"
     r"konfiguratsiya|config|\.env)(?![a-z])",
     re.I,
 )

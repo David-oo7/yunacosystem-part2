@@ -1,7 +1,7 @@
 """
 Cloud (serverless) rejim uchun minimal Telegram webhook ishlovchisi.
 
-Nima uchun python-telegram-bot emas: Vercel kabi muhitda bot jarayoni
+Nima uchun python-telegram-bot emas: cloud kabi muhitda bot jarayoni
 uzluksiz ishlamaydi. Shuning uchun Telegram `setWebhook` orqali har bir
 yangilanishni HTTP POST qiladi, biz esa uni shu yerda qayta ishlaymiz.
 

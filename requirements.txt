@@ -22,7 +22,7 @@ pyaudiowpatch==0.2.12.9   # tizim audio loopback (kompanion musiqani "eshitadi")
 # DIQQAT: 7.2.x va undan eski versiyalar Microsoft serveridan 403 oladi
 # ("Invalid response status") - ovozli javob ishlamay qoladi.
 edge-tts>=7.3.1
-# Backend server (server/): Android + Windows uchun yagona REST/WS API.
+# Backend server (server/): Windows va boshqa mijozlar uchun REST/WS API.
 # `python -m server` yoki AELIRA_ROLE=server bilan ishga tushiriladi.
 fastapi>=0.115,<1
 uvicorn[standard]>=0.30,<1
@@ -42,4 +42,4 @@ winotify>=1.1.0
 pynput>=1.7.6
 pywin32>=306
 google-genai>=1.0.0
-PySide6>=6.6.0
+# PySide6: companion_desktop/requirements.txt da (desktop uchun alohida).

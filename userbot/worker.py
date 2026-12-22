@@ -355,6 +355,9 @@ async def _serve() -> None:
 
 
 def main() -> int:
+    # Backend userbot so'rovini tanishi va o'z local_responses'ini
+    # ishlatmasligi uchun.
+    os.environ.setdefault("YUNA_BACKEND_ORIGIN", "userbot")
     if not config.telegram_token:
         logger.critical("TELEGRAM_BOT_TOKEN bo'sh — menyuni boshqarib bo'lmaydi")
         return 1

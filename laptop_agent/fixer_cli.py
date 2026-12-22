@@ -99,7 +99,7 @@ def build_prompt(
         "1. Make a minimal change. Do not refactor and do not add features.\n"
         "2. Never touch: .env*, core/safety.py, laptop_agent/protocol.py, "
         "cloud/agent_hub.py, userbot/rules.py, companion_desktop/, "
-        "launcher_app/, scripts/, memory/ data files.\n"
+        "scripts/, memory/ data files.\n"
         "3. Do not change requirements*.txt, render.yaml or migrations/.\n"
         "4. Change at most 5 files and at most 150 lines in total.\n"
         "5. Run `python -m compileall -q .` before you finish.\n"

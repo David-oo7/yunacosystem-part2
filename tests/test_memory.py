@@ -47,7 +47,11 @@ class MemoryTestCase(unittest.TestCase):
 
     def test_memory_deletion_tools_require_confirmation(self):
         self.assertTrue(safety.is_dangerous("delete_memory"))
-        self.assertTrue(safety.is_dangerous("forget_all_memories"))
+
+    def test_input_and_file_write_tools_require_confirmation(self):
+        for tool in ("type_text", "press_key", "press_hotkey", "write_file"):
+            self.assertTrue(safety.is_dangerous(tool), tool)
+        self.assertNotIn("forget_all_memories", config.dangerous_tools)
 
 
 if __name__ == "__main__":

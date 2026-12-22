@@ -21,7 +21,6 @@ Loyiha bitta repo'ida quyidagi mustaqil mahsulotlarni birlashtiradi:
 |---|---|
 | **Telegram agent** | 47 ta vosita: tizim, fayl, ovoz, kamera, brauzer, musiqa, xotira |
 | **Desktop kompanion** | PySide6 animatsiyali yon dastur (kamera/yuz qulfi) |
-| **Android ilova** | `launcher_app/` — Kotlin/Gradle mobil klient |
 
 ---
 
@@ -93,7 +92,6 @@ YO'Q → Yakuniy javob → bo'laklarga bo'linib Telegram ga yuborish
 | `tests/` | Offline test to'plami | 21 fayl |
 | `scripts/` | Build, autostart, kalit sozlash, boshqaruv skriptlari | 21 fayl |
 | `companion_desktop/` | PySide6 animatsiyali yon dastur | 10 fayl |
-| `launcher_app/` | Android ilova (Kotlin, Gradle) | 148 fayl |
 | `supabase/` | Cloud xotira sxemasi (`schema.sql`) | 1 fayl |
 | `resources/` | Ikonkalar va grafika | 2 fayl |
 
@@ -193,7 +191,6 @@ Task Scheduler'da **WakeToRun** vazifasi yaratadi) |
 (insightface / ArcFace — offline) |
 | `voiceprint_ops.py` | Ovoz qulfi: enrollment, d-vector embedding (256),
 `verify_pcm`, threshold, `.env` ga yozish |
-| `mic_ops.py` | Mikrofon yozuvi |
 | `system_audio.py` | Tizim audiosini loopback yozish (pyaudiowpatch) |
 | `audio_player.py` | MCI (`winmm`) → playsound → `os.startfile` zaxira zanjiri |
 
@@ -253,10 +250,11 @@ gemini_model: gemini-3.5-flash-lite  # vision uchun
 groq_model: whisper-large-v3       # ovoz transkripsiyasi uchun
 voice_reply_default: true
 
-dangerous_tools:                   # ✅/❌ tasdiq talab qiladi (8 ta)
+dangerous_tools:                   # ✅/❌ tasdiq talab qiladi (11 ta)
   - delete_file, delete_folder, run_terminal_command
   - close_app, power_ops
-  - kill_process, delete_memory, forget_all_memories
+  - kill_process, delete_memory
+  - write_file, type_text, press_key, press_hotkey
 
 max_tool_rounds: 6
 tool_timeout_seconds: 90
@@ -332,7 +330,6 @@ python -m unittest tests.test_voice_reply     # ovozli javob (25 ta)
    Desktop'ga yozadi.
 3. `safety._pending` xotirada → jarayon qayta ishga tushsa tasdiqlar
    yo'qoladi; DB ga ko'chirish maqsadga muvofiq.
-4. `config.yaml` da `forget_all_memories` bor, lekin reyestrda bunday vosita yo'q.
 
 ---
 
@@ -400,19 +397,18 @@ Barcha testlar **to'liq offline** ishlaydi — tarmoq talab qilinmaydi.
 | 1 | Git: 1 ta commit, katta o'chirishlar commit qilinmagan | `git add -A && git commit` — zaxira yo'q |
 | 2 | Terminal/file xavfsizlik | Buyruq allowlist + ish katalogini cheklash |
 | 3 | Token solishtirish | `hmac.compare_digest` ga o'tkazish |
-| 4 | O'lik konfiguratsiya | `forget_all_memories` ni reyestrga qo'shing yoki olib tashlang |
 | 6 | Docstring teshiklari | `tools/` bo'yicha funksiyalar uchun hujjat yozish |
 | 7 | Katta fayllar | `music_ops.py` (~800 satr) ni MCI / yt-dlp / kesh modullariga bo'lish |
 
 ---
 
-## 13. Yagona backend server (Android + Windows + Telegram)
+## 13. Yagona backend server (Windows + Telegram)
 
 Bitta jarayon uch **kirish nuqtasini** birga xizmat qiladi:
 
 | Komponent | Manzil | Vazifa |
 |---|---|---|
-| REST API | `http://<host>:8788/api/v1/...` | Android, Windows kompanion, tashqi mijozlar |
+| REST API | `http://<host>:8788/api/v1/...` | Windows kompanion, userbot, tashqi mijozlar |
 | WebSocket | `ws://<host>:8788/ws/chat` | Real-time suhbat |
 | Telegram bot | polling yoki webhook | Server ishga tushishi bilan avtomatik |
 
@@ -481,50 +477,38 @@ tasdiqlashi kerak.
   `user_id` → `403`.
 - `BACKEND_DEFAULT_USER_ID` — so'rovda `user_id` berilmasa ishlatiladigan ID.
 
-### 13.4 Android va Windows ulanishi
+### 13.4 Windows va userbot ulanishi
 
-- **Android launcher:** AI suhbat uchun bulut backend (`/api/v1/chat`)
-  yoki o'z OpenAI-mos provayderidan foydalanadi.
+- **Windows kompanion:** lokalda `http://127.0.0.1:8788` yoki bulut backend.
+- **Userbot:** `yuna_backend` provayderi orqali `/v1/chat/completions`
+  (`X-Yuna-Origin: userbot` sarlavhasi bilan).
 - **REST mijozlar:** `http://<host>:8788` + `X-API-Key`.
-- **Windows kompanion:** lokalda `http://127.0.0.1:8788`.
 
-### 13.5 Vercel (cloud) rejimi
+### 13.5 Render (cloud) rejimi
 
-Vercel uchun tayyorlangan fayllar: `pyproject.toml` (`tool.vercel.entrypoint
-= "server.app:app"`), `vercel.json`, `.python-version`, `api/index.py`,
-`uv.lock`.
-
-```bash
-npm i -g vercel
-vercel login          # yoki: set VERCEL_TOKEN=...
-vercel --prod
-```
-
-Vercel muhit o'zgaruvchilari (Project → Settings → Environment Variables):
+Render Blueprint: `render.yaml` (xizmatlar: `yuna-cloud`, `yuna-backend`,
+`yuna-userbot`). Cloud muhit o'zgaruvchilari:
 
 ```
 YUNA_CLOUD_MODE=1
 TELEGRAM_BOT_TOKEN=...
 OPENROUTER_API_KEY=...           # yoki GEMINI_API_KEY / GROQ_API_KEY
-BACKEND_API_KEY=...              # kuchli tasodifiy kalit
-TELEGRAM_WEBHOOK_URL=https://<loyiha>.vercel.app
+BACKEND_API_KEY=...              # kuchli tasodifiy kalit (bo'sh bo'lsa server ishga tushmaydi)
+TELEGRAM_WEBHOOK_URL=https://<xizmat>.onrender.com
 TELEGRAM_WEBHOOK_SECRET=...      # ixtiyoriy, bo'sh bo'lsa avtomatik
 ALLOWED_USER_IDS=...
 ```
 
-Deploydan keyin Telegram webhook'ini bir marta o'rnatish:
-
-```bash
-curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<loyiha>.vercel.app/api/v1/telegram/webhook/<SECRET>"
-```
+Kunlik xotira yig'ish (`/api/v1/cron/memory-rollup`) GitHub Actions orqali
+ishlaydi: `.github/workflows/memory-rollup.yml` har kuni 19:05 UTC da
+chaqiradi. `BACKEND_API_KEY` GitHub Secrets'da saqlanadi.
 
 **Cloud rejim cheklovlari:**
 
 - Windows tool'lari (dastur ochish, screenshot, terminal) **yo'q**;
 - SQLite vaqtinchalik (`/tmp`) — doimiy xotira uchun Supabase kerak;
-- Vercel Hobby funksiyalari qisqa muddatli — uzoq LLM javoblari timeout
-  bo'lishi mumkin;
-- bot polling serverless'da ishlamaydi — faqat webhook.
+- uzoq LLM javoblari timeout bo'lishi mumkin;
+- bot polling cloud'da alohida worker orqali ishlaydi.
 
 To'liq funksiyalar (Windows boshqaruvi + doimiy bot) uchun **VPS** yoki uy
 serveri tavsiya etiladi: `AELIRA_ROLE=server python main.py` + HTTPS reverse

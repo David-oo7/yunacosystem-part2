@@ -60,6 +60,30 @@ class LocalReplyTestCase(unittest.TestCase):
         self.assertTrue(any(ch in reply.text for ch in "ЗдравствуйПриветДостон"))
 
 
+class BankSizeTestCase(unittest.TestCase):
+    def test_greeting_has_100_unique_and_other_intents_20_plus(self):
+        import json
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parent.parent / "userbot" / "local_replies" / "uz.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(data["greeting"]), 100)
+        self.assertEqual(len(data["greeting"]), len(set(data["greeting"])))
+        for key, items in data.items():
+            self.assertGreaterEqual(len(items), 20, key)
+            self.assertEqual(len(items), len(set(items)), key)
+
+    def test_recent_memory_keeps_50_variants(self):
+        state.reset()
+        for i in range(60):
+            state.remember(77, f"javob-{i}")
+        recent = state.recent(77)
+        self.assertEqual(len(recent), 50)
+        self.assertEqual(recent[0], "javob-10")
+        self.assertEqual(recent[-1], "javob-59")
+        state.reset()
+
+
 class ManagerFallbackTestCase(unittest.TestCase):
     def setUp(self):
         state.reset()

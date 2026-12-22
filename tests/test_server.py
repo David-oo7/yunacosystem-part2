@@ -150,6 +150,83 @@ class TestVision(ServerTestBase):
         self.assertEqual(response.status_code, 502)
 
 
+class OpenAIErrorFallbackTestCase(unittest.TestCase):
+    """AI ishlamasa /v1/chat/completions 503 qaytaradi (tayyor matn emas)."""
+
+    def setUp(self):
+        self.env = patch.dict(
+            os.environ, {"YUNA_CLOUD_MODE": "1", "BACKEND_API_KEY": ""}
+        )
+        self.env.start()
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.env.stop()
+
+    def _post(self, text="salom", tools=None, headers=None):
+        payload = {"messages": [{"role": "user", "content": text}]}
+        if tools:
+            payload["tools"] = tools
+        return self.client.post("/v1/chat/completions", json=payload, headers=headers or {})
+
+    def test_plain_chat_provider_error_is_503(self):
+        class Broken:
+            def chat(self, *args, **kwargs):
+                raise RuntimeError("Provider returned error")
+
+        with patch("providers.factory.get_provider", return_value=Broken()):
+            response = self._post("Kimsan")
+        self.assertEqual(response.status_code, 503)
+
+    def test_tool_chat_provider_error_is_503(self):
+        class Broken:
+            def chat(self, *args, **kwargs):
+                raise RuntimeError("Provider returned error")
+
+        tools = [{"type": "function", "function": {"name": "x", "parameters": {}}}]
+        with patch("providers.factory.get_provider", return_value=Broken()):
+            response = self._post("faylni top", tools=tools)
+        self.assertEqual(response.status_code, 503)
+
+    def test_provider_creation_error_is_503(self):
+        with patch(
+            "providers.factory.get_provider", side_effect=RuntimeError("kalit yo'q")
+        ):
+            response = self._post("Kimsan")
+        self.assertEqual(response.status_code, 503)
+
+    def test_userbot_origin_skips_backend_local_responses(self):
+        from providers.base import LLMResponse
+
+        called = []
+
+        class Good:
+            def chat(self, *args, **kwargs):
+                called.append(True)
+                return LLMResponse(text="AI javob")
+
+        with patch("providers.factory.get_provider", return_value=Good()):
+            response = self._post(
+                "salom", headers={"X-Yuna-Origin": "userbot"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["choices"][0]["message"]["content"], "AI javob"
+        )
+        self.assertTrue(called)
+
+    def test_userbot_origin_provider_error_is_503(self):
+        class Broken:
+            def chat(self, *args, **kwargs):
+                raise RuntimeError("503")
+
+        with patch("providers.factory.get_provider", return_value=Broken()):
+            response = self._post(
+                "salom", headers={"X-Yuna-Origin": "userbot"}
+            )
+        self.assertEqual(response.status_code, 503)
+
+
 if __name__ == "__main__":
     unittest.main()
 

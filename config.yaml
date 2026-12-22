@@ -2,7 +2,7 @@ active_provider: yuna_backend
 openrouter_model: nvidia/nemotron-3-ultra-550b-a55b:free
 openrouter_router_enabled: true
 openrouter_mode: auto
-openrouter_manual_model: nvidia/nemotron-3-ultra-550b-a55b:free
+openrouter_manual_model: google/gemma-4-31b-it:free
 openrouter_router_cooldown: 60
 openrouter_allow_paid: false
 tool_result_limit: 6000
@@ -70,24 +70,22 @@ dangerous_tools:
 - power_ops
 - kill_process
 - delete_memory
-- forget_all_memories
+- write_file
+- type_text
+- press_key
+- press_hotkey
 memory_context_messages: 10
 memory_context_limit: 5
-db_path: memory/agent.db
+db_path: C:\Users\David_0458\OneDrive\Desktop\Yuna windows and adroid\memory\agent.db
 camera_stream_interval: 2
 max_tool_rounds: 6
 tool_timeout_seconds: 90
 llm_max_retries: 3
 incoming_files_dir: ~/Desktop/AI-incoming
-
-# Kuzatuv (cloud xizmatlarida; env ustuvor). WATCHDOG_TARGETS:
-#   userbot xizmatida -> backend     backend xizmatida -> userbot
 watchdog:
-  enabled: false          # WATCHDOG_ENABLED=1 cloud'da yoqiladi
-  targets: ""
-  autofix: false          # avtomatik restart (3-etapdan keyin)
-
-# Tuzatuvchi agent (faqat laptopda; FIXER_ENABLED=1 bilan yoqiladi)
+  enabled: false
+  targets: ''
+  autofix: false
 fixer:
   enabled: false
   primary: freebuff

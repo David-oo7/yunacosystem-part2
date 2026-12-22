@@ -1,0 +1,37 @@
+# Kunlik xotira yig'ish (memory rollup): Render'dagi yuna-backend'ni har kuni
+# 19:05 UTC (Toshkent vaqti 00:05) chaqiradi. Kalit GitHub Secrets'da
+# (BACKEND_API_KEY) saqlanadi.
+name: memory-rollup
+
+on:
+  schedule:
+    - cron: "5 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rollup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger /api/v1/cron/memory-rollup
+        env:
+          BACKEND_API_KEY: ${{ secrets.BACKEND_API_KEY }}
+        run: |
+          if [ -z "$BACKEND_API_KEY" ]; then
+            echo "BACKEND_API_KEY GitHub Secret'da yo'q" >&2
+            exit 1
+          fi
+          code=$(curl -sS -o /tmp/rollup.json -w '%{http_code}' -m 120 \
+            -X POST "https://yuna-backend-suc3.onrender.com/api/v1/cron/memory-rollup" \
+            -H "X-API-Key: $BACKEND_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          cat /tmp/rollup.json
+          echo
+          if [ "$code" != "200" ]; then
+            echo "memory-rollup javobi: $code" >&2
+            exit 1
+          fi

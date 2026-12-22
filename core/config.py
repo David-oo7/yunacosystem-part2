@@ -46,7 +46,7 @@ class Config:
         self.device_id = os.getenv("DEVICE_ID", "").strip() or _hostname
         self.device_name = os.getenv("DEVICE_NAME", "").strip() or _hostname
 
-        # ---- Supabase (bitta bulut DB: Android + laptop + bot) ----
+        # ---- Supabase (bitta bulut DB: laptop + bot) ----
         # To'liq sozlangan bo'lsa memory/db.py cloud backend'ga o'tadi;
         # aks holda lokal sqlite ishlatiladi (test/offline-dev fallback).
         self.supabase_url = os.getenv("SUPABASE_URL", "").strip()
@@ -87,7 +87,7 @@ class Config:
         self.tg_api_hash = os.getenv("TG_API_HASH", "").strip()
         # Sessiyani shifrlash kaliti (bo'masa userbot/store.py avtomatik yaratadi).
         self.userbot_session_key = os.getenv("SESSION_ENCRYPTION_KEY", "").strip()
-        # Serverless (Vercel) muhitda userbot ishlamaydi; lokalda yoqilgan.
+        # Cloud (Render) muhitda userbot alohida ishlaydi; lokalda yoqilgan.
         self.userbot_enabled = os.getenv("USERBOT_ENABLED", "1").strip().lower() not in (
             "0", "false", "no", "off"
         )
@@ -495,7 +495,7 @@ class Config:
             return 0.88
         return max(0.0, min(value, 1.0))
 
-    # ---- Backend server (Android + Windows uchun yagona API) ----
+    # ---- Backend server (Windows va Telegram uchun yagona API) ----
 
     @property
     def backend_host(self) -> str:
