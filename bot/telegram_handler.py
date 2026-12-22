@@ -401,7 +401,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "• 🎤 Ovozli xabar — matnga aylantirib bajaraman\n\n"
         "**Papkalarda yurish va fayl olish:**\n"
         "• /pwd — hozirgi papka · /ls — papka ichi (/ls 2 — keyingi sahifa)\n"
-        "• /cd «nom|raqam|..» — papkaga kirish · /cd — ildizga qaytish\n"
+        "• /cd — Ish stoli (faqat ish stolidagi fayllar) · /cd «nom|raqam|..» — papkaga kirish\n"
         "• /get «nom|raqam» — faylni shu chatga yuborish (49 MB gacha)\n"
         "• /find «so'z» — hozirgi papka ichidan nom bo'yicha qidirish\n"
         "• Faqat FILE_ROOTS dagi papkalar; .env, kalitlar va sessiyalar yuborilmaydi.\n\n"

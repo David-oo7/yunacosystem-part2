@@ -5,6 +5,7 @@ Buyruqlar (faqat egasi uchun):
   /pwd                - hozirgi papka
   /ls [sahifa]        - papka ichini raqamlab ko'rsatish
   /cd <nom|raqam|..>  - papkaga kirish / orqaga qaytish
+  /cd                 - Ish stoli (faqat ish stolidagi fayllar)
   /get <nom|raqam>    - faylni Telegram orqali yuborish
   /find <so'z>        - hozirgi papka ichidan nom bo'yicha qidirish
 
@@ -28,8 +29,8 @@ import os
 import time
 from pathlib import Path
 
-from telegram import Update
-from telegram.ext import CommandHandler, ContextTypes
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import CallbackQueryHandler, CommandHandler, ContextTypes
 
 from core.config import config
 
@@ -111,6 +112,30 @@ def _default_root_candidates() -> list[Path]:
         home / "Downloads",
         home / "OneDrive" / "Downloads",
     ]
+
+
+def desktop_dir() -> Path | None:
+    """Ish stoli papkasini qaytaradi (yo'q bo'lsa None)."""
+    home = Path.home()
+    # OneDrive Desktop birinchi tekshiriladi - Windows ko'p hollarda shuni
+    # ishlatadi; u yo'q bo'lsa oddiy Desktop olinadi.
+    candidates = [home / "OneDrive" / "Desktop", home / "Desktop"]
+    candidates += [r for r in configured_roots() if r.name.lower() == "desktop"]
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if resolved.is_dir():
+            return resolved
+    return None
+
+
+def _desktop_keyboard() -> InlineKeyboardMarkup:
+    """Faqat ish stolini ko'rsatadigan tugma."""
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton("🖥 Ish stoli", callback_data="fb_desktop")]]
+    )
 
 
 def configured_roots(force: bool = False) -> list[Path]:
@@ -308,7 +333,10 @@ def format_listing(cwd: Path, entries: list[Path], page: int = 1) -> str:
             nav.append(f"/ls {page + 1}")
         if nav:
             lines.append("Sahifa: " + " · ".join(nav))
-    lines.append("Kirish: /cd <raqam|nom> · Yuborish: /get <raqam|nom>")
+    lines.append(
+        "Kirish: /cd <raqam|nom> · Yuborish: /get <raqam|nom>\n"
+        "Yuqoriga: /cd .. · Ish stoli: 🖥 tugmasi"
+    )
     return "\n".join(lines)
 
 
@@ -363,21 +391,24 @@ async def cd_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw = " ".join(context.args or []).strip()
 
     if not raw:
-        # Argument yo'q - ildiz papkaga qaytamiz (tashqarida bo'lsak - uy
-        # papkasi yoki birinchi ochiq papka).
+        # Argument yo'q - Ish stoliga o'tamiz (topilmasa - ildiz papka).
         roots = configured_roots()
-        root = root_of(cwd) or (roots[0] if roots else Path.home())
-        if not root.is_dir():
-            await update.message.reply_text("⚠️ Ildiz papka topilmadi.", parse_mode=None)
+        target = desktop_dir() or root_of(cwd) or (roots[0] if roots else Path.home())
+        if not target.is_dir():
+            await update.message.reply_text("⚠️ Ish stoli topilmadi.", parse_mode=None)
             return
-        _set_cwd(user_id, root)
+        _set_cwd(user_id, target)
         try:
-            entries = _entries(root)
+            entries = _entries(target)
         except OSError as exc:
             await update.message.reply_text(f"⚠️ {exc}", parse_mode=None)
             return
         _STATE[user_id]["entries"] = entries
-        await update.message.reply_text(format_listing(root, entries, 1), parse_mode=None)
+        await update.message.reply_text(
+            format_listing(target, entries, 1),
+            parse_mode=None,
+            reply_markup=_desktop_keyboard(),
+        )
         return
 
     # /cd har qanday papkaga kiradi (FILE_ROOTS cheklovi yo'q).
@@ -408,7 +439,40 @@ async def cd_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"⚠️ Papkani o'qib bo'lmadi: {exc}", parse_mode=None)
         return
     _STATE[user_id]["entries"] = entries
-    await update.message.reply_text(format_listing(target, entries, 1), parse_mode=None)
+    await update.message.reply_text(
+        format_listing(target, entries, 1),
+        parse_mode=None,
+        reply_markup=_desktop_keyboard(),
+    )
+
+
+async def browser_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Tugmalar: 🖥 Ish stoli - faqat ish stolidagi fayllarni ko'rsatadi."""
+    query = update.callback_query
+    user_id = query.from_user.id
+    if not owner_allowed(user_id):
+        await query.answer("Ruxsat yo'q.", show_alert=True)
+        return
+    if query.data != "fb_desktop":
+        await query.answer()
+        return
+    desktop = desktop_dir()
+    if desktop is None:
+        await query.answer("Ish stoli papkasi topilmadi.", show_alert=True)
+        return
+    _set_cwd(user_id, desktop)
+    try:
+        entries = _entries(desktop)
+    except OSError as exc:
+        await query.answer(f"Papkani o'qib bo'lmadi: {exc}", show_alert=True)
+        return
+    _STATE[user_id]["entries"] = entries
+    await query.answer()
+    await query.edit_message_text(
+        format_listing(desktop, entries, 1),
+        parse_mode=None,
+        reply_markup=_desktop_keyboard(),
+    )
 
 
 async def get_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -540,5 +604,6 @@ def register(app) -> None:
     app.add_handler(CommandHandler("pwd", pwd_command))
     app.add_handler(CommandHandler("ls", ls_command))
     app.add_handler(CommandHandler("cd", cd_command))
+    app.add_handler(CallbackQueryHandler(browser_callback, pattern=r"^fb_"))
     app.add_handler(CommandHandler("get", get_command))
     app.add_handler(CommandHandler("find", find_command))
