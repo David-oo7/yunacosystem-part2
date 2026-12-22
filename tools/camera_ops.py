@@ -1,6 +1,4 @@
-"""
-Laptop kamerasidan (webcam) kadr olish va uni tahlil qilish.
-"""
+"""Laptop kamerasidan (webcam) kadr/video olish (AI tahlil olib tashlangan)."""
 import time
 from pathlib import Path
 import cv2
@@ -73,10 +71,3 @@ def record_camera_video(duration: int = 5, fps: int = 20) -> str:
     finally:
         cap.release()
 
-
-def analyze_camera(prompt: str = "Kamerada hozir nima ko'rinyapti? Batafsil tushuntir.") -> str:
-    from providers.factory import get_vision_provider
-
-    path = capture_camera_frame()
-    provider = get_vision_provider()
-    return provider.describe_image(path, prompt)

@@ -104,14 +104,9 @@ class TestTransientErrorFilter(unittest.TestCase):
         )
 
     def test_model_label_has_no_markdown_underscore(self):
-        """Yuna_backend nomi Markdown xabarini buzmasligi kerak."""
+        """Model labelida Markdown buzilishiga olib keladigan underscore bo'lmasin."""
         th = self._handler_mod()
-        original = th.config.active_provider
-        try:
-            th.config.active_provider = "yuna_backend"
-            label = th._model_label()
-        finally:
-            th.config.active_provider = original
+        label = th._model_label()
         head = label.split("(", 1)[0]
         self.assertNotIn("_", head, label)
 

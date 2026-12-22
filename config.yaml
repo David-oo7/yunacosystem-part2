@@ -1,67 +1,10 @@
-active_provider: yuna_backend
-openrouter_model: nvidia/nemotron-3-ultra-550b-a55b:free
-openrouter_router_enabled: true
-openrouter_mode: auto
-openrouter_manual_model: google/gemma-4-31b-it:free
-openrouter_router_cooldown: 60
-openrouter_allow_paid: false
-tool_result_limit: 6000
 local_engine_enabled: true
 local_cache_enabled: false
 local_cache_threshold: 0.88
-openrouter_registry:
-- model_id: nvidia/nemotron-3-ultra-550b-a55b:free
-  display_name: Nemotron 3 Ultra 550B (Asosiy)
-  tasks:
-  - chat
-  - reasoning
-  - coding
-  - backup
-  supports_tools: true
-  supports_vision: false
-  context_limit: 1000000
-  priority: 10
-  enabled: true
-  fallback_ids:
-  - particle-ai/particle-1:free
-  - google/gemma-4-31b-it:free
-- model_id: particle-ai/particle-1:free
-  display_name: Particle 1
-  tasks:
-  - chat
-  - fast
-  - coding
-  - reasoning
-  - vision
-  - backup
-  supports_tools: true
-  supports_vision: true
-  context_limit: 1048576
-  priority: 20
-  enabled: true
-  fallback_ids:
-  - nvidia/nemotron-3-ultra-550b-a55b:free
-  - google/gemma-4-31b-it:free
-- model_id: google/gemma-4-31b-it:free
-  display_name: Gemma 4 31B
-  tasks:
-  - chat
-  - fast
-  - vision
-  supports_tools: true
-  supports_vision: true
-  context_limit: 262144
-  priority: 30
-  enabled: true
-  fallback_ids:
-  - particle-ai/particle-1:free
-  - nvidia/nemotron-3-ultra-550b-a55b:free
-gemini_model: gemini-2.5-flash
-groq_model: whisper-large-v3
-voice_reply_default: true
-tts_voice: uz-UZ-MadinaNeural
-tts_speed: 1.0
-tts_volume: 100
+tool_result_limit: 6000
+max_tool_rounds: 6
+llm_max_retries: 0
+tool_timeout_seconds: 90
 dangerous_tools:
 - delete_file
 - delete_folder
@@ -78,10 +21,11 @@ memory_context_messages: 10
 memory_context_limit: 5
 db_path: C:\Users\David_0458\OneDrive\Desktop\Yuna windows and adroid\memory\agent.db
 camera_stream_interval: 2
-max_tool_rounds: 6
-tool_timeout_seconds: 90
-llm_max_retries: 3
 incoming_files_dir: ~/Desktop/AI-incoming
+voice_reply_default: true
+tts_voice: ''
+tts_speed: 1.0
+tts_volume: 100
 watchdog:
   enabled: false
   targets: ''

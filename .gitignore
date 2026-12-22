@@ -1,4 +1,3 @@
-.env
 # Yangi mashinaga o'rnatishda saqlanib qoladigan .env zaxiralari (kalitlar!)
 .env*.bak
 __pycache__/
@@ -75,3 +74,8 @@ memory/skydive_state.json
 
 # LRN foydalanuvchi konteksti (runtime xotira).
 memory/lrn_context.json
+
+# AI-free / Android-free tozalashdan keyingi runtime fayllar
+Yuna_ai_android_free.zip
+memory/intelligence_context.json
+memory/audio_cache/

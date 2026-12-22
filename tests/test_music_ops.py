@@ -813,25 +813,6 @@ class TestRegistration(TestCase):
         self.assertEqual(out, "OK")
         self.assertEqual(fake.call_args.kwargs["user_id"], 99)
 
-    def test_music_keywords_route_music_ops(self):
-        from core.orchestrator import _select_tools
-
-        for text in (
-            "qoshiq qoyib ber",
-            "qo'shiq qo'yib ber",
-            "musiqa qo'y",
-            "kutubxonadagi treklarni ko'rsat",
-            "yutubdan sevara ni qidir",
-        ):
-            names = {t["function"]["name"] for t in _select_tools(text)}
-            self.assertIn("music_ops", names, text)
-
-    def test_plain_chat_gets_no_music_tools(self):
-        from core.orchestrator import _select_tools
-
-        names = {t["function"]["name"] for t in _select_tools("salom, qalaysan")}
-        self.assertNotIn("music_ops", names)
-
     def test_music_ops_is_not_dangerous(self):
         """Ijro/qidiruv amallari tasdiq so'ramaydi (ochirish bu yerda yo'q)."""
         from core.safety import is_dangerous

@@ -1,6 +1,6 @@
 """
 Konfiguratsiya yuklovchi: .env va config.yaml fayllarini o'qiydi.
-Providerlar: Google Gemini (asosiy) va Groq (tez/ovoz uchun). OpenRouter olib tashlangan.
+AI provayderlari yo'q: Yuna deterministik yadro bilan ishlaydi.
 """
 import logging
 import os
@@ -12,10 +12,6 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-# Vision/chat uchun standart Gemini modeli. Yangi kalitlarda eski
-# gemini-2.5-* nomi 404 beradi, shuning uchun Skydive bilan bir xil model.
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-
 logger = logging.getLogger(__name__)
 _loop_guard_warned = False
 
@@ -25,11 +21,6 @@ class Config:
         self._data = self._load()
 
         self.telegram_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
-        # OpenRouter - asosiy provider (bitta kalit: chat + vision + tool calling)
-        self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "")
-        self.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
-        # Groq API key - ixtiyoriy: ovozli xabarlarni Whisper bilan matnga aylantirish
-        self.groq_api_key = os.getenv("GROQ_API_KEY", "")
 
         allowed = os.getenv("ALLOWED_USER_IDS", "")
         self.allowed_user_ids = {
@@ -72,14 +63,6 @@ class Config:
             self.file_roots = [p for p in parts if p]
         else:
             self.file_roots = []
-
-        # ---- Rasm tushuntirish (vision, reja 8.4) ----
-        # VISION_API_KEY bo'sh bo'lsa GEMINI_API_KEY ishlatiladi;
-        # VISION_MODEL bo'sh bo'lsa config.yaml dagi gemini_model olinadi.
-        self.vision_api_key = os.getenv("VISION_API_KEY", "").strip()
-        self.vision_model = os.getenv("VISION_MODEL", "").strip()
-        # Gemini OpenAI-mos endpointidan boshqa manzil kerak bo'lsa.
-        self.vision_base_url = os.getenv("VISION_BASE_URL", "").strip()
 
         # ---- Userbot (shaxsiy akkauntni sozlamalardan ulash) ----
         # TG_API_ID/TG_API_HASH - my.telegram.org dan (bir marta).
@@ -189,176 +172,10 @@ class Config:
         with open(self._path, "w", encoding="utf-8") as f:
             yaml.safe_dump(self._data, f, allow_unicode=True, sort_keys=False)
 
-    def _raw_active_provider(self) -> str:
-        """Env yoki config.yaml dagi tanlangan provider (himoyasiz)."""
-        override = os.getenv("YUNA_ACTIVE_PROVIDER", "").strip().lower()
-        if override:
-            return override
-        return str(self._data.get("active_provider", "openrouter")).lower()
-
-    @property
-    def provider_guard_active(self) -> bool:
-        """Cloud/server rejimda aylanma xavfi tufayli yuna_backend o'chirilganmi?"""
-        return self._raw_active_provider() == "yuna_backend" and (
-            self.cloud_mode or self.role == "server"
-        )
-
-    @property
-    def active_provider(self) -> str:
-        """Asosiy LLM provider: 'openrouter' (standart), 'groq' yoki 'yuna_backend'.
-
-        Muhit o'zgaruvchisi ustuvor: `YUNA_ACTIVE_PROVIDER=yuna_backend` qo'yilsa,
-        shu mashina bulutdagi backend'ga ulanadi. Cloud/server rejimda esa
-        yuna_backend e'tiborsiz qoldiriladi (o'z-o'ziga so'rov, cheksiz
-        aylanma xavfi) va openrouter ishlatiladi.
-        """
-        raw = self._raw_active_provider()
-        if raw == "yuna_backend" and (self.cloud_mode or self.role == "server"):
-            global _loop_guard_warned
-            if not _loop_guard_warned:
-                logger.warning(
-                    "cloud/server rejimda yuna_backend o'chirildi: "
-                    "aylanma xavfi, openrouter ishlatiladi"
-                )
-                _loop_guard_warned = True
-            return "openrouter"
-        return raw
-
-    @active_provider.setter
-    def active_provider(self, value: str):
-        self._data["active_provider"] = value
-        self.save()
-
-    @property
-    def openrouter_model(self) -> str:
-        return self._data.get("openrouter_model", "openai/gpt-4o-mini")
-
-    @openrouter_model.setter
-    def openrouter_model(self, value: str):
-        self._data["openrouter_model"] = value
-        self.save()
-
-    @property
-    def openrouter_mode(self) -> str:
-        """Router rejimi: auto | smart | fast | coding | reasoning | manual."""
-        return str(self._data.get("openrouter_mode", "auto")).lower()
-
-    @openrouter_mode.setter
-    def openrouter_mode(self, value: str):
-        self._data["openrouter_mode"] = str(value or "auto").lower()
-        self.save()
-
-    @property
-    def openrouter_manual_model(self) -> str:
-        """Manual rejimda ishlatiladigan model ID."""
-        return str(self._data.get("openrouter_manual_model", "") or "").strip()
-
-    @openrouter_manual_model.setter
-    def openrouter_manual_model(self, value: str):
-        self._data["openrouter_manual_model"] = str(value or "").strip()
-        self.save()
-
-    @property
-    def openrouter_allow_paid(self) -> bool:
-        """Pullik modellarga ruxsat bormi?"""
-        return bool(self._data.get("openrouter_allow_paid", False))
-
-    @openrouter_allow_paid.setter
-    def openrouter_allow_paid(self, value: bool):
-        self._data["openrouter_allow_paid"] = bool(value)
-        self.save()
-
-    @property
-    def openrouter_registry(self) -> list:
-        """Model registry konfiguratsiyasi (config.yaml dagi openrouter_registry)."""
-        return list(self._data.get("openrouter_registry", []) or [])
-
     @property
     def tool_result_limit(self) -> int:
         """Tool natija maksimal belgisi (LLM kontekstiga yuboriladi)."""
         return int(self._data.get("tool_result_limit", 6000))
-
-    @property
-    def openrouter_router_enabled(self) -> bool:
-        """OpenRouter faol bo'lganda multi-model router ishlatilsinmi?"""
-        value = self._data.get("openrouter_router_enabled", True)
-        if isinstance(value, str):
-            return value.strip().lower() not in ("0", "false", "no", "off", "")
-        return bool(value)
-
-    @openrouter_router_enabled.setter
-    def openrouter_router_enabled(self, value: bool):
-        self._data["openrouter_router_enabled"] = bool(value)
-        self.save()
-
-    @property
-    def openrouter_router_models(self) -> dict:
-        """Vazifa -> model ustidan yozish (masalan {'code': '...'}).
-
-        Bo'sh yoki noto'g'ri bo'lsa standart taqsimot ishlatiladi.
-        """
-        raw = self._data.get("openrouter_router_models") or {}
-        if not isinstance(raw, dict):
-            return {}
-        return {str(k).strip().lower(): str(v).strip() for k, v in raw.items() if v}
-
-    @property
-    def openrouter_router_cooldown(self) -> float:
-        """429/5xx dan keyin modelni necha soniya chetlab o'tish."""
-        try:
-            val = self._data.get(
-                "openrouter_router_cooldown",
-                self._data.get("openrouter_router_cooldown_seconds", 60),
-            )
-            return max(0.0, float(val))
-        except (TypeError, ValueError):
-            return 60.0
-
-    @property
-    def vision_key(self) -> str:
-        """Vision model kaliti: VISION_API_KEY, bo'lmasa GEMINI_API_KEY."""
-        return self.vision_api_key or self.gemini_api_key
-
-    @property
-    def vision_model_name(self) -> str:
-        """Vision model nomi: VISION_MODEL, bo'lmasa gemini_model."""
-        return self.vision_model or self.gemini_model
-
-    @property
-    def image_max_side(self) -> int:
-        """Rasmning uzun tomoni (px) - modelga shu o'lchamgacha yuboriladi."""
-        try:
-            value = int(os.getenv("IMAGE_MAX_SIDE", "") or 1600)
-        except ValueError:
-            value = 1600
-        return max(320, min(value, 4096))
-
-    @property
-    def image_memory_minutes(self) -> int:
-        """Oxirgi rasm necha daqiqa eslab qolinadi (0 = eslab qolinmaydi)."""
-        try:
-            value = int(os.getenv("IMAGE_MEMORY_MINUTES", "") or 30)
-        except ValueError:
-            value = 30
-        return max(0, min(value, 1440))
-
-    @property
-    def gemini_model(self) -> str:
-        return self._data.get("gemini_model", DEFAULT_GEMINI_MODEL)
-
-    @gemini_model.setter
-    def gemini_model(self, value: str):
-        self._data["gemini_model"] = value
-        self.save()
-
-    @property
-    def groq_model(self) -> str:
-        return self._data.get("groq_model", "openai/gpt-oss-20b")
-
-    @groq_model.setter
-    def groq_model(self, value: str):
-        self._data["groq_model"] = value
-        self.save()
 
     @property
     def dangerous_tools(self) -> set:
@@ -366,13 +183,12 @@ class Config:
 
     @property
     def tts_voice(self) -> str:
-        # Default: Yuna uchun mos realistik QIZ bolasi ovozi (Microsoft neural).
-        # uz-UZ-MadinaNeural = ayol, uz-UZ-SardorNeural = erkak.
-        return self._data.get("tts_voice", "uz-UZ-MadinaNeural")
+        # Windows SAPI ovoz nomi (bo'sh = tilga qarab avtomatik tanlash).
+        return self._data.get("tts_voice", "")
 
     @tts_voice.setter
     def tts_voice(self, value: str):
-        self._data["tts_voice"] = str(value or "uz-UZ-MadinaNeural")
+        self._data["tts_voice"] = str(value or "")
         self.save()
 
     @property
@@ -388,11 +204,11 @@ class Config:
         self.save()
 
     # ---- Ovoz (TTS) sozlamalari ----
-    # Yagona zanjir: edge-tts (kalit kerak emas).
+    # AI-free TTS: Windows SAPI + audio kesh + oldindan yozilgan audio.
 
     @property
     def tts_speed(self) -> float:
-        """Ovoz tezligi 0.5-2.0 (edge-tts foizga aylantiradi)."""
+        """Ovoz tezligi 0.5-2.0 (SAPI tezligiga aylantiriladi)."""
         load_dotenv(BASE_DIR / ".env", override=True)
         raw = os.getenv("TTS_SPEED", "").strip() or self._data.get("tts_speed", 1.0)
         try:
@@ -440,19 +256,19 @@ class Config:
         return max(1, min(int(self._data.get("memory_context_limit", 5)), 5))
 
     @property
-    def max_tool_rounds(self) -> int:
-        """Bir xabar ichida ketma-ket tool-chaqiruvlar (agentic loop) soni."""
-        return int(self._data.get("max_tool_rounds", 6))
-
-    @property
     def tool_timeout_seconds(self) -> int:
         """Bitta tool bajarilishining maksimal vaqti (soniyalarda)."""
         return int(self._data.get("tool_timeout_seconds", 90))
 
     @property
+    def max_tool_rounds(self) -> int:
+        """Har bir tool bajarilishining maksimal roundlari soni."""
+        return int(self._data.get("max_tool_rounds", 600))
+
+    @property
     def llm_max_retries(self) -> int:
-        """LLM chaqiruvlari uchun qayta urinishlar soni."""
-        return int(self._data.get("llm_max_retries", 3))
+        """Moslik uchun qolgan no-op (AI yo'q)."""
+        return int(self._data.get("llm_max_retries", 0))
 
     @property
     def incoming_files_dir(self) -> str:
@@ -528,11 +344,6 @@ class Config:
         """Bulutdagi Yuna backend manzili (Windows mijoz uchun)."""
         value = os.getenv("YUNA_BACKEND_URL", "").strip()
         return (value or "https://yuna-backend-suc3.onrender.com").rstrip("/")
-
-    @property
-    def yuna_backend_model(self) -> str:
-        """Bulut backend'da ko'rsatiladigan model nomi."""
-        return os.getenv("YUNA_BACKEND_MODEL", "").strip() or "yuna"
 
     @property
     def bot_autostart(self) -> bool:

@@ -291,25 +291,3 @@ class TestRegistration(TestCase):
         self.assertEqual(out, "PAGE")
         fake.assert_called_once_with("https://x.uz", max_chars=900)
 
-    def test_search_keyword_routes_web_tools(self):
-        from core.orchestrator import _select_tools
-
-        for text in (
-            "internetsidan qidirib ber",
-            "onlayn qidiruv yubor",
-            "bu haqida yangiliklar",
-            "youtube'da ochib qara",
-        ):
-            names = {t["function"]["name"] for t in _select_tools(text)}
-            self.assertIn("web_search", names, text)
-            self.assertIn("read_url", names, text)
-
-    def test_plain_chat_gets_no_search_tools(self):
-        from core.orchestrator import _select_tools
-
-        names = {t["function"]["name"] for t in _select_tools("salom, qalaysan")}
-        self.assertNotIn("web_search", names)
-
-
-if __name__ == "__main__":
-    main(verbosity=2)

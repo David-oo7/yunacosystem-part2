@@ -36,10 +36,6 @@ FIELDS: list[tuple[str, str, str, bool]] = [
     ("Telegram", "ALLOWED_USER_IDS",
      "Ruxsat etilgan ID(lar), vergul bilan", False),
 
-    ("LLM kalitlari", "OPENROUTER_API_KEY", "OpenRouter (sk-or-...)", True),
-    ("LLM kalitlari", "GROQ_API_KEY", "Groq (gsk_...)", True),
-    ("LLM kalitlari", "GEMINI_API_KEY", "Gemini", True),
-
     ("Ovozli javob (TTS)", "TTS_SPEED",
      "Ovoz tezligi 0.5-2.0 (standart 1.0)", False),
     ("Ovozli javob (TTS)", "TTS_VOLUME",
@@ -58,7 +54,7 @@ FIELDS: list[tuple[str, str, str, bool]] = [
 
 HINTS = (
     "Kalitlar <loyiha>\\.env fayliga yoziladi. Bu fayl git'ga kirmaydi.\n"
-    "Kamida: TELEGRAM_BOT_TOKEN + bitta LLM kaliti."
+    "Kamida: TELEGRAM_BOT_TOKEN + ALLOWED_USER_IDS. AI kalitlari kerak emas."
 )
 
 
@@ -157,9 +153,6 @@ def missing_required(values: dict[str, str]) -> list[str]:
     problems = []
     if not values.get("TELEGRAM_BOT_TOKEN", "").strip():
         problems.append("TELEGRAM_BOT_TOKEN bo'sh")
-    llm_keys = ("OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY")
-    if not any(values.get(k, "").strip() for k in llm_keys):
-        problems.append("LLM kalitlarining hech biri yo'q")
     if not values.get("ALLOWED_USER_IDS", "").strip():
         problems.append("ALLOWED_USER_IDS bo'sh (bot sizning xabaringizni qabul qilmaydi)")
     return problems

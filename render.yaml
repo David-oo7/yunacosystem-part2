@@ -40,10 +40,6 @@ services:
       # Muhim: cloud_mode=0 -> to'liq orchestrator (tool'lar agentga ketadi).
       - key: YUNA_CLOUD_MODE
         value: "0"
-      - key: YUNA_ACTIVE_PROVIDER
-        value: openrouter
-      - key: OPENROUTER_API_KEY
-        sync: false
       # --- Telegram ---
       - key: TELEGRAM_BOT_TOKEN
         sync: false
@@ -125,11 +121,7 @@ services:
       # Serverless muhit: Windows tool'lari yo'q, faqat suhbat ishlaydi.
       - key: YUNA_CLOUD_MODE
         value: "1"
-      # --- AI javob yo'li (backend o'zi LLM chaqiradi) ---
-      - key: YUNA_ACTIVE_PROVIDER
-        value: openrouter
-      - key: OPENROUTER_API_KEY
-        sync: false
+      # --- Deterministik yadro: AI provayderlari yo'q ---
       # Mijozlar shu kalit bilan kiradi (Windows).
       - key: BACKEND_API_KEY
         sync: false
@@ -195,9 +187,6 @@ services:
       # Bo'sh qoldirmang: har restartda yangi kalit yaratilsa sessiya ochilmaydi.
       - key: SESSION_ENCRYPTION_KEY
         sync: false
-      # --- AI javob yo'li: backend web service ---
-      - key: YUNA_ACTIVE_PROVIDER
-        value: yuna_backend
       - key: YUNA_BACKEND_URL
         value: https://yuna-backend-suc3.onrender.com
       - key: BACKEND_API_KEY

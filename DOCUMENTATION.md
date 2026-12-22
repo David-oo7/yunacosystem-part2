@@ -10,10 +10,10 @@
 Aelira — Windows 11 noutbukini Telegram orqali masofadan boshqaradigan shaxsiy
 AI agent. Foydalanuvchi tabiiy til (o'zbek/ingliz) da yozadi, tizim esa:
 
-1. Xabarni **agentic sikl** orqali LLM (yuna_backend / OpenRouter / Groq) ga uzatadi;
+1. Xabarni deterministik Core Engine (`intelligence/`) orqali qayta ishlaydi;
 2. Model vosita (tool) chaqiradi;
 3. Vosita Windows'da bajariladi;
-4. Natija LLM ga qaytarilib, yakuniy javob Telegram ga yuboriladi.
+4. Natija Response Engine orqali yakuniy javobga aylantiriladi va Telegram ga yuboriladi.
 
 Loyiha bitta repo'ida quyidagi mustaqil mahsulotlarni birlashtiradi:
 
@@ -76,7 +76,7 @@ YO'Q → Yakuniy javob → bo'laklarga bo'linib Telegram ga yuborish
 |---|---|---|
 | `max_tool_rounds` | 6 | Bitta xabar uchun maksimal tool sikli |
 | `tool_timeout_seconds` | 90 | Bitta vosita bajarilish cheklovi |
-| `llm_max_retries` | 3 | Tarmoq xatolarida exponential backoff |
+| `llm_max_retries` | 0 | Moslik (AI yo'q) |
 | `memory_context_messages` | 10 | Modelga yuboriladigan oxirgi chat xabarlari |
 | `memory_context_limit` | 5 | So'rovga mos maksimal xotira yozuvi |
 
@@ -87,7 +87,7 @@ YO'Q → Yakuniy javob → bo'laklarga bo'linib Telegram ga yuborish
 | `core/` | Yadro: orkestrator, xavfsizlik, konfiguratsiya, reyestr | 8 modul |
 | `tools/` | Bajaruvchi vositalar (tizim, fayl, ovoz, kamera…) | 24 fayl |
 | `bot/` | Telegram handler, tugmalar, tasdiq oqimi, uxlanish rejasi | 2 modul |
-| `providers/` | LLM provayderlari (OpenRouter, Groq, yuna_backend) | 5 modul |
+| `intelligence/` | Deterministik yadro (intent, entity, context, decision, knowledge, conversation, matching, response) | 8 modul |
 | `memory/` | SQLite xotira + Supabase cloud + loglar | 2 modul |
 | `tests/` | Offline test to'plami | 21 fayl |
 | `scripts/` | Build, autostart, kalit sozlash, boshqaruv skriptlari | 21 fayl |
@@ -181,15 +181,15 @@ Task Scheduler'da **WakeToRun** vazifasi yaratadi) |
 
 | Modul | Vositalar |
 |---|---|
-| `tts_ops.py` | `synthesize_to_file` (edge-tts), `voice_status` |
-| `voice_ops.py` | Groq Whisper orqali ovoz → matn transkripsiyasi |
+| `tts_ops.py` | `synthesize_to_file` (Windows SAPI), `voice_status` |
+| `voice_ops.py` | Olib tashlangan (Whisper/AI yo'q). Screenshot/audio yozish saqlangan. |
 | `screenshot_ops.py` | `capture_screenshot`, `analyze_screenshot` (vision) |
 | `ui_control.py` | `type_text`, `press_key`, `press_hotkey`, `record_screen` |
 | `camera_ops.py` | `capture_camera_frame`, `record_camera_video` (5/15 s),
 `analyze_camera` |
 | `face_ops.py` | `enroll_owner`, `verify_owner` — yuz qulfi uchun
 (insightface / ArcFace — offline) |
-| `voiceprint_ops.py` | Ovoz qulfi: enrollment, d-vector embedding (256),
+| `voiceprint_ops.py` | Olib tashlangan (ML embedding yo'q). |
 `verify_pcm`, threshold, `.env` ga yozish |
 | `system_audio.py` | Tizim audiosini loopback yozish (pyaudiowpatch) |
 | `audio_player.py` | MCI (`winmm`) → playsound → `os.startfile` zaxira zanjiri |
@@ -243,11 +243,11 @@ chap tugma — gapirish, sudrash — ko'chirish, o'ng tugma — menyu. Tiz tog'd
 ### 6.1 `config.yaml`
 
 ```yaml
-active_provider: yuna_backend      # yuna_backend | openrouter | groq
-gemini_model: gemini-3.5-flash-lite  # vision uchun
+active_provider: local      # deterministik (AI yo'q)
+# vision AI olib tashlangan
 # Eslatma: active_provider: yuna_backend faqat lokal uchun. Cloud/server
 # rejimida kod uni e'tiborsiz qoldirib, openrouter ishlatadi (aylanma himoyasi).
-groq_model: whisper-large-v3       # ovoz transkripsiyasi uchun
+# whisper olib tashlangan
 voice_reply_default: true
 
 dangerous_tools:                   # ✅/❌ tasdiq talab qiladi (11 ta)
@@ -269,8 +269,8 @@ tts_voice: uz-UZ-MadinaNeural
 ### 6.2 `.env` (maxfiy kalitlar)
 
 ```
-GEMINI_API_KEY=...                 # aistudio.google.com/apikey (bepul)
-GROQ_API_KEY=...                   # console.groq.com/keys (bepul)
+# AI kalitlari talab qilinmaydi
+
 TELEGRAM_BOT_TOKEN=...
 ALLOWED_USER_IDS=...
 COMPANION_PASSCODE=...
@@ -337,10 +337,10 @@ python -m unittest tests.test_voice_reply     # ovozli javob (25 ta)
 
 | Guruh | Paketlar |
 |---|---|
-| Asosiy | `python-telegram-bot==21.4`, `python-dotenv`, `PyYAML`, `openai==1.51.0`, `psutil` |
+| Asosiy | `python-telegram-bot==21.4`, `python-dotenv`, `PyYAML`, `psutil` |
 | Backend | `fastapi>=0.115`, `uvicorn[standard]>=0.30` (yagona REST/WS server) |
 | UI/ekran | `pyautogui`, `pygetwindow`, `mss`, `Pillow`, `opencv-python`, `numpy` |
-| Ovoz | `edge-tts>=7.3.1` (⚠️ 7.2.x da 403 xatosi), `pyaudiowpatch`, `pycaw`, `comtypes` |
+| Ovoz | Windows SAPI (System.Speech), `pyaudiowpatch` |
 | Musiqa | `yt-dlp`, `imageio-ffmpeg` |
 | Tizim | `screen-brightness-control`, `pyperclip`, `winotify` |
 | Desktop (qo'shimcha) | `sounddevice`, `scipy`, `playsound`, `insightface`, `onnxruntime`, `resemblyzer`, `setuptools<81`, PySide6 |
@@ -465,7 +465,7 @@ Javob formati:
 }
 ```
 
-`source` — `local` (lokal intent/kesh), `llm` (model) yoki `cache`.
+`source` — `local_responses`, `lrn`, `memory`, `tool` yoki `knowledge`.
 `needs_confirmation` to'ldirilgan bo'lsa, mijoz `/api/v1/confirm` orqali
 tasdiqlashi kerak.
 
@@ -492,7 +492,7 @@ Render Blueprint: `render.yaml` (xizmatlar: `yuna-cloud`, `yuna-backend`,
 ```
 YUNA_CLOUD_MODE=1
 TELEGRAM_BOT_TOKEN=...
-OPENROUTER_API_KEY=...           # yoki GEMINI_API_KEY / GROQ_API_KEY
+# AI kalitlari yo'q (deterministik)
 BACKEND_API_KEY=...              # kuchli tasodifiy kalit (bo'sh bo'lsa server ishga tushmaydi)
 TELEGRAM_WEBHOOK_URL=https://<xizmat>.onrender.com
 TELEGRAM_WEBHOOK_SECRET=...      # ixtiyoriy, bo'sh bo'lsa avtomatik

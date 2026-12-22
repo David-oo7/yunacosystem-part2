@@ -68,20 +68,6 @@ class TestPowerOpsRegistration(TestCase):
 
         self.assertIn("power_ops", config.dangerous_tools)
 
-    def test_wake_keyword_routes_power_ops(self):
-        """'uyg'onish/uxloq' haqidagi xabar power_ops sxemasini yuborishi kerak."""
-        from core.orchestrator import _select_tools
-
-        for text in (
-            "laptop uxloq turganda ertaga 7:30 da uyg'onib botni yoq",
-            "uyg'onish rejasini bekor qil",
-            "wake plan nima bo'ldi",
-        ):
-            names = {t["function"]["name"] for t in _select_tools(text)}
-            self.assertIn("power_ops", names, text)
-
-
-class TestTimeParsing(TestCase):
     def test_clock_time(self):
         from tools.power_ops import _parse_when
 

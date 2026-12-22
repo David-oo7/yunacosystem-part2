@@ -1,0 +1,18 @@
+{
+  "meta": {"description": "Deterministik qidiruv va intent uchun sinonimlar (so'z -> kanonik shakl)."},
+  "synonyms": {
+    "komp": "kompyuter",
+    "laptop": "kompyuter",
+    "noutbuk": "kompyuter",
+    "xotira": "xotira",
+    "eslab qolish": "xotira",
+    "surat": "rasm",
+    "foto": "rasm",
+    "qoshiq": "musiqa",
+    "trek": "musiqa",
+    "tovush": "ovoz",
+    "yoruglik": "yorqinlik",
+    "qulf": "blok",
+    "ochirish": "o'chirish"
+  }
+}

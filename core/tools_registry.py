@@ -43,12 +43,6 @@ def _delete_memory(arguments: dict) -> str:
     return "Xato: xotira topilmadi yoki sizga tegishli emas."
 
 
-def _voiceprint_ops():
-    """tools.voiceprint_ops'ni kech (lazy) import qiladi: u resemblyzer va
-    librosa'ni yuklaydi (ular og'ir), shuning uchun kerak bo'lgandagina."""
-    from tools import voiceprint_ops
-    return voiceprint_ops
-
 DISPATCH = {
     "read_file": lambda a: file_ops.read_file(a["path"]),
     "write_file": lambda a: file_ops.write_file(a["path"], a["content"]),
@@ -78,17 +72,7 @@ DISPATCH = {
     "open_app": lambda a: app_control.open_app(a["app_name_or_path"]),
     "close_app": lambda a: app_control.close_app(a["process_name"]),
     "list_running_apps": lambda a: app_control.list_running_apps(),
-    "analyze_screenshot": lambda a: screenshot_ops.analyze_screenshot(
-        a.get("prompt", "Ushbu skrinshotda nima ko'rinyapti? Batafsil tushuntir.")
-    ),
     "take_camera_photo": lambda a: camera_ops.capture_camera_frame(),
-    "analyze_camera": lambda a: camera_ops.analyze_camera(
-        a.get("prompt", "Kamerada hozir nima ko'rinyapti? Batafsil tushuntir.")
-    ),
-    # voiceprint_ops (resemblyzer/librosa) og'ir - kech (lazy) import qilinadi,
-    # aks holda har bir jarayon (bot) ishga tushganda 1-2 s kutadi.
-    "manage_voice_lock": lambda a: _voiceprint_ops().manage(
-        a.get("action", "status"), a.get("threshold")),
     # ---- Tizim monitoring va quvvat ----
     "get_system_stats": lambda a: system_ops.get_system_stats(),
     "cancel_shutdown": lambda a: system_ops.cancel_shutdown(),

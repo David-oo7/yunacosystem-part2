@@ -21,7 +21,6 @@ from fastapi.testclient import TestClient
 
 from core.config import config
 from memory import layered_memory
-from providers.base import LLMResponse
 from server.app import create_app
 
 
@@ -164,22 +163,13 @@ class TestLayeredMemory(unittest.TestCase):
         layered_memory.upsert_monthly_memory(
             555, now.year, now.month, "2026-yil dekabr: YUNA backend Vercelga joylandi.", now=now
         )
-        captured = {}
-
-        class FakeProvider:
-            def chat(self, messages, tools=None, max_tokens=None):
-                captured["messages"] = messages
-                return LLMResponse(text="Bu oy YUNA backend Vercelga joylandi.")
-
-        with patch.dict(os.environ, {"YUNA_CLOUD_MODE": "1"}), patch(
-            "providers.factory.get_provider", return_value=FakeProvider()
-        ):
+        with patch.dict(os.environ, {"YUNA_CLOUD_MODE": "1"}):
             from server import service
 
-            res = service.chat(555, "Bu oy qanday ishlarni bajardim?", origin="android")
+            res = service.chat(555, "Bu oy qanday ishlarni bajardim?", origin="api")
 
-        self.assertIn("YUNA backend Vercelga joylandi", captured["messages"][0]["content"])
         self.assertIn("Vercelga", res["text"])
+        self.assertEqual(res["source"], "memory")
 
     def test_10_cron_and_memory_endpoints_auth(self):
         with patch.dict(

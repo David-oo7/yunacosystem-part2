@@ -1,6 +1,4 @@
-"""
-Skrinshot olish va uni vision-model orqali tahlil qilish.
-"""
+"""Skrinshot olish (AI tahlil olib tashlangan)."""
 import time
 from pathlib import Path
 import mss
@@ -22,11 +20,3 @@ def capture_screenshot() -> str:
     cleanup_dir(SCREENSHOT_DIR, keep_last=MAX_SAVED_SCREENSHOTS, pattern="shot_*.png")
     return str(filename)
 
-
-def analyze_screenshot(prompt: str = "Ushbu skrinshotda nima ko'rinyapti? Batafsil tushuntir.") -> str:
-    from providers.factory import get_vision_provider
-
-    path = capture_screenshot()
-    provider = get_vision_provider()
-    description = provider.describe_image(path, prompt)
-    return description

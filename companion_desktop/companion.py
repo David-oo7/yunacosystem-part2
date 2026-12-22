@@ -35,7 +35,7 @@ try:
 except Exception:  # pragma: no cover - muhitga bog'liq
     MULTIMEDIA_OK = False
 
-# ---- loyiha miyasiga ulanish (core/ va providers/ bitta pog'ona yuqorida) ----
+# ---- loyiha miyasiga ulanish (core/ va intelligence/ bitta pog'ona yuqorida) ----
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
@@ -116,50 +116,15 @@ def win_idle_seconds():
         return None
 
 
-# ==================================================== AI provider ko'prigi (.env)
-# Loyihaning .env faylidagi kalitlar orqali OpenRouter / Gemini / Groq
-# providerlarini kampongaga ulaymiz. Og'ir importlar (core.config,
-# providers.factory) kech qilinadi va xato bo'lsa ham kampanion yashab turadi.
+# ============================================ lokal deterministik yadro
+# AI provayderlari olib tashlangan. Suhbat `intelligence/` va `core.orchestrator`
+# orqali ishlaydi. Bu yerda esa faqat yengil yordamchilar qoldi.
 
-PROVIDERS = {
-    # Bulutdagi yagona Yuna backend (Render).
-    # Kalit: BACKEND_API_KEY (Render Environment secret bilan bir xil).
-    "yuna_backend": {"label": "Yuna backend (bulut)", "env": "BACKEND_API_KEY",
-                     "model_attr": "yuna_backend_model", "key_attr": "backend_api_key"},
-    "openrouter": {"label": "OpenRouter", "env": "OPENROUTER_API_KEY",
-                   "model_attr": "openrouter_model", "key_attr": "openrouter_api_key"},
-    "gemini": {"label": "Gemini (Google)", "env": "GEMINI_API_KEY",
-               "model_attr": "gemini_model", "key_attr": "gemini_api_key"},
-    "groq": {"label": "Groq", "env": "GROQ_API_KEY",
-             "model_attr": "groq_model", "key_attr": "groq_api_key"},
-}
+PROVIDERS = {}  # AI provayderlari yo'q
 
-# Yunaning QAT'IY asosiy qoidalari (yagona manba: core/rules.py) bilan
-# suhbat qilamiz. Bu oyna faqat matnli - tool/lar yuklanmagan.
-try:
-    from core.rules import YUNA_RULES as _RULES
-except Exception:
-    _RULES = ""
 
-CHAT_WINDOW_NOTE = (
-    "\n\n# BU SUHBAT OYNASI HAQIDA\n"
-    "Sen hozir Yuna kampongining matnli suhbat oynasidasan. Bu yerda tool/lar "
-    "yo'q — fayl o'chirish, dastur ochish yoki tizimni boshqarish amallarini "
-    "BAJAROLMAYSAN, faqat matn bilan javob berasan. Agar Doston bunday amal "
-    "so'rasa, buni asosiy agent (Telegram bot yoki main.py) orqali bajarish "
-    "mumkinligini Night City slangi bilan iliq tushuntir. "
-    "Javoblaring qisqa, jonli va xarakterli bo'lsin — sen Night City qizisan."
-)
-
-# Hissiyot tegi: javobni [emotion] bilan boshlash - pet yuz ifodasini boshqaradi.
-EMOTION_TAG_NOTE = (
-    "\n\n# HISSIYOT TEGI\n"
-    "Javobingni ALBATTA boshida kvadrat qavsdagi hissiyot tegi bilan boshla: "
-    "[<emotion>]. Ruxsat etilgan hissiyot kalitlari: "
-    "neutral, happy, love, shy, angry, sad, surprised, sleepy, laugh, thinking, "
-    "music, wink. Misol: [happy] Salom, Doston! Tegdan keyin toza javob matnini "
-    "yoz. Teg o'zi matnda ko'rinmasin - u faqat yuz ifodasi uchun."
-)
+def engine_label():
+    return "Lokal yadro · AI yo'q"
 
 
 def _split_emotion_tag(text):
@@ -178,19 +143,12 @@ def _config():
 
 
 def _reset_provider_cache():
-    try:
-        import providers.factory as f
-        f.clear_provider_cache()
-    except Exception:
-        pass
+    """Eski interfeys uchun no-op."""
 
 
 def chat_system_prompt(plan=None):
-    """Asosiy qoidalar + suhbat oynasi + hissiyot tegi + smart response."""
-    base = _RULES + CHAT_WINDOW_NOTE + EMOTION_TAG_NOTE
-    if plan is not None and getattr(plan, "directive", ""):
-        base += plan.directive
-    return base
+    """Deterministik yadro system prompt ishlatmaydi."""
+    return ""
 
 
 def _read_env_file():
@@ -239,104 +197,19 @@ def set_env_value(key, value):
 
 
 def active_provider():
-    try:
-        return _config().active_provider
-    except Exception:
-        return "openrouter"
+    return "local"
 
 
 def provider_label(name=None):
-    return PROVIDERS.get(name or active_provider(), PROVIDERS["openrouter"])["label"]
+    return engine_label()
 
 
 def set_active_provider(name):
-    try:
-        _config().active_provider = name
-    except Exception:
-        pass
-
-
-def get_model(name):
-    info = PROVIDERS.get(name)
-    if not info:
-        return ""
-    try:
-        return getattr(_config(), info["model_attr"])
-    except Exception:
-        return ""
-
-
-def set_model(name, value):
-    info = PROVIDERS.get(name)
-    if not info:
-        return
-    try:
-        setattr(_config(), info["model_attr"], value.strip())
-    except Exception:
-        pass
-
-
-def set_api_key(name, value):
-    """Kalitni .env ga yozadi VA ishlayotgan config obyektini ham yangilaydi
-    (aks holda factory eski kalit bilan qayta yaratadi)."""
-    info = PROVIDERS.get(name)
-    if not info:
-        return
-    value = value.strip()
-    set_env_value(info["env"], value)
-    try:
-        setattr(_config(), info["key_attr"], value)
-    except Exception:
-        pass
-
-
-def ask_provider(name, messages, max_tokens=None):
-    """Berilgan providerga matnli so'rov yuborib, javob matnini qaytaradi."""
-    from providers.factory import get_provider
-    prov = get_provider(name)
-    if max_tokens is not None:
-        try:
-            resp = prov.chat(messages, max_tokens=max_tokens)
-            return resp.text or ""
-        except TypeError:
-            pass
-    resp = prov.chat(messages)
-    return resp.text or ""
-
-
-def image_data_url(path):
-    """Rasm faylini data:image/...;base64 URL'ga aylantiradi."""
-    ext = os.path.splitext(path)[1].lower()
-    mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-            ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp"}.get(ext, "image/jpeg")
-    with open(path, "rb") as f:
-        return f"data:{mime};base64," + base64.b64encode(f.read()).decode("ascii")
-
-
-def pick_vision_provider():
-    """Rasm uchun ko'rishga qodir providerni tanlaydi.
-
-    Groq rasmni qo'llab-quvvatlamagani uchun faol providerga qarab tanlanmaydi;
-    gemini > openrouter tartibida kaliti bor provider olinadi."""
-    from providers.factory import get_provider, get_active_provider
-    from core.config import config
-    for name in ("gemini", "openrouter"):
-        if getattr(config, f"{name}_api_key", ""):
-            try:
-                return get_provider(name)
-            except Exception:
-                continue
-    return get_active_provider()
-
-
-def ask_vision(messages):
-    """Multimodal (rasmli) xabarlarni ko'rish provider'iga yuboradi."""
-    resp = pick_vision_provider().chat(messages)
-    return resp.text or ""
+    """Eski interfeys uchun no-op (AI provayderlari yo'q)."""
 
 
 def local_fallback_reply(messages):
-    """AI xato berganda lokal (oflayn) javob qaytaradi; topilmasa ''."""
+    """Lokal (AI'siz) javob; topilmasa ''."""
     try:
         from core.local_reply.companion import local_reply_for_messages
 
@@ -344,6 +217,24 @@ def local_fallback_reply(messages):
         return result.text if result is not None else ""
     except Exception:
         return ""
+
+
+def deterministic_reply(messages):
+    """Suhbat xabarlarini deterministik yadro orqali javobga aylantiradi."""
+    try:
+        from core.local_reply.companion import last_user_text
+    except Exception:
+        return ""
+    text = last_user_text(messages)
+    if not text:
+        return ""
+    try:
+        from core.orchestrator import process_message
+
+        result = process_message(0, text, origin="companion")
+        return result.text or ""
+    except Exception:
+        return local_fallback_reply(messages)
 
 
 class ChatWorker(QThread):
@@ -363,20 +254,15 @@ class ChatWorker(QThread):
         self.max_tokens = max_tokens
 
     def run(self):
+        if self.image_path:
+            self.reply_ok.emit(
+                "[neutral] Rasm tahlili (vision AI) olib tashlangan. "
+                "Rasmni fayl sifatida saqlash yoki topish mumkin."
+            )
+            return
         try:
-            if self.image_path:
-                data = image_data_url(self.image_path)
-                last = self.messages[-1]
-                txt = last.get("content") or "Bu rasmni batafsil tushuntir."
-                content = [
-                    {"type": "text", "text": txt},
-                    {"type": "image_url", "image_url": {"url": data}},
-                ]
-                msgs = self.messages[:-1] + [{"role": "user", "content": content}]
-                text = ask_vision(msgs)
-            else:
-                text = ask_provider(self.provider, self.messages, max_tokens=self.max_tokens)
-        except Exception as exc:
+            text = deterministic_reply(self.messages)
+        except Exception as exc:  # noqa: BLE001
             fallback = local_fallback_reply(self.messages)
             if fallback:
                 self.reply_local.emit(fallback)
@@ -398,10 +284,8 @@ def _plain_for_voice(text):
 
 
 class SpeakWorker(QThread):
-    """Matnni edge-tts (neural, o'zbek ovozi) bilan audio faylga
-    aylantirib, fonda ijro etadi. UI qotib qolmasligi uchun alohida
-    oqimda ishlaydi. Bitta vaqtda bitta SpeakWorker faol bo'ladi
-    (navbat Companion.speak da)."""
+    """Matnni AI-free TTS (Windows SAPI) bilan audio faylga aylantirib,
+    fonda ijro etadi. UI qotib qolmasligi uchun alohida oqimda ishlaydi."""
     done = Signal(bool, str)  # (muvaffaq, xato_matn)
 
     def __init__(self, text, parent=None):
@@ -439,67 +323,9 @@ class ListenWorker(QThread):
                           "pcm": pcm, "rate": rate})
 
 
-class AudioCommentWorker(QThread):
-    """Audio TUGAGANIDAN keyin: WAV'ni Groq Whisper bilan matnga aylantiradi
-    va agentdan (chat provider) qisqa izoh tayyorlaydi."""
-    done = Signal(bool, str)   # (ok, izoh yoki xato matni)
-
-    def __init__(self, wav_path, parent=None):
-        super().__init__(parent)
-        self.wav_path = wav_path
-
-    def run(self):
-        try:
-            text = self._transcribe()
-            if not text or len(text.strip()) < 2:
-                self.done.emit(True, "")       # soz yo'q (faqat musiqa)
-                return
-            msgs = [
-                {"role": "system", "content": chat_system_prompt()},
-                {"role": "user", "content":
-                    "Doston hozir laptopda audio eshitti (qo'shiq yoki ovozli "
-                    "xabar). Audio tugadi, uning matnga aylantirilgan mazmuni "
-                    "quyida. Shunga 1-2 jumlada, jonli va o'z xaratingda izoh "
-                    "ber (boshida [emotion] tegi bo'lsin):\n«"
-                    + text.strip()[:1500] + "»"},
-            ]
-            reply = ask_provider(active_provider(), msgs)
-            self.done.emit(True, (reply or "").strip())
-        except Exception as exc:  # noqa: BLE001
-            self.done.emit(False, str(exc))
-        finally:
-            try:
-                os.remove(self.wav_path)      # vaqtinchalik yozuv o'chiriladi
-            except OSError:
-                pass
-
-    def _transcribe(self):
-        if not get_env_value("GROQ_API_KEY"):
-            raise RuntimeError("Whisper uchun GROQ_API_KEY kerak (.env ga qo'ying).")
-        from providers.factory import get_provider
-        return get_provider("groq").transcribe_audio(self.wav_path, language=None)
-
-
 def _face_verdict() -> str:
-    """Kameradan holatni tekshiradi: owner | intruder | absent | skip |
-    need_enroll. Ishonchsiz holatlarda 'skip' — qulflash uchun yetarli emas."""
-    try:
-        from tools import face_ops
-        if not face_ops.available():
-            return "skip"
-        if not face_ops.has_enrollment():
-            return "need_enroll"
-        ok, stat, detail = face_ops.verify_owner()
-        s = (stat or "").lower()
-        if ok:
-            return "owner"
-        if "yuz" in s:                     # 'yuz ko'rinmadi' -> joyida emas
-            return "absent"
-        if "model" in s or "xato" in s or "kamera" in s or "ro'yxat" in s:
-            return "skip"
-        return "intruder"                  # foizli o'xshashlik — boshqa odam
-    except Exception:  # noqa: BLE001
-        return "skip"
+    """Yuz qulfi (ML) olib tashlangan: har doim 'skip' -> parol qulfi ishlaydi."""
+    return "skip"
 
 
 def _lock_alive() -> bool:
@@ -695,7 +521,7 @@ QLabel#chatStatus{
 
 
 class ChatWindow(QWidget):
-    """Kampongning suhbat oynasi - tanlangan AI provider bilan fonda gaplashadi."""
+    """Kampongning suhbat oynasi - deterministik yadro bilan fonda gaplashadi."""
 
     def __init__(self, companion):
         super().__init__(None, Qt.Window | Qt.WindowStaysOnTopHint)
@@ -733,7 +559,7 @@ class ChatWindow(QWidget):
         title_col.setSpacing(1)
         head = QLabel("Yuna")
         head.setObjectName("chatTitle")
-        sub = QLabel(provider_label())
+        sub = QLabel(engine_label())
         sub.setObjectName("chatSub")
         title_col.addWidget(head)
         title_col.addWidget(sub)
@@ -970,7 +796,7 @@ class ChatWindow(QWidget):
         max_tok = self._current_plan.max_tokens if self._current_plan else None
         self._offline_reply = False
         self.worker = ChatWorker(
-            active_provider(), msgs, image_path=img, max_tokens=max_tok, parent=self
+            active_provider(), msgs, image_path=img, parent=self
         )
         self.worker.reply_ok.connect(self._on_reply)
         self.worker.reply_local.connect(self._on_local_reply)
@@ -1021,7 +847,7 @@ class ChatWindow(QWidget):
 
 
 class SettingsDialog(QDialog):
-    """Provider tanlash, model va API kalitni (.env) tahrirlash."""
+    """Ovoz sozlamalari (AI provayderlari va API kalitlari olib tashlangan)."""
 
     def __init__(self, companion):
         super().__init__(companion)
@@ -1029,120 +855,65 @@ class SettingsDialog(QDialog):
         self.setObjectName("panel")
         self.setStyleSheet(PANEL_CSS)
         self.setWindowTitle("YUNA // SOZLAMALAR")
-        self.setMinimumWidth(440)
+        self.setMinimumWidth(460)
 
         form = QFormLayout()
-        self.provider_box = QComboBox()
-        for key, info in PROVIDERS.items():
-            self.provider_box.addItem(info["label"], key)
-        i = self.provider_box.findData(active_provider())
-        if i >= 0:
-            self.provider_box.setCurrentIndex(i)
-        form.addRow("AI provider:", self.provider_box)
+
+        info = QLabel(
+            "Dvigatel: " + engine_label() + "\n"
+            "Suhbat, Windows buyruqlari va xotira AI'siz ishlaydi."
+        )
+        info.setWordWrap(True)
+        form.addRow("Holat:", info)
 
         self.voice_check = QCheckBox("Javoblarni ovozda o'qib bersin")
         self.voice_check.setChecked(self.companion.voice_enabled)
         form.addRow("", self.voice_check)
 
         self.voice_sel = QComboBox()
-        for _vl, _vv in (
-            ("🎀 Madina (o'zbek qiz) — standart",          "uz-UZ-MadinaNeural"),
-            ("✨ Ava (multilingual qiz) — tabiiy",          "en-US-AvaMultilingualNeural"),
-            ("💫 Emma (multilingual qiz) — yumshoq",        "en-US-EmmaMultilingualNeural"),
-            ("🌸 Banu (ozarbayjon qiz) — yaqin ovoz",       "az-AZ-BanuNeural"),
-            ("🌟 Aigul (qozoq qiz) — issiq ovoz",           "kk-KZ-AigulNeural"),
-            ("🎤 Sardor (o'zbek yigit)",                    "uz-UZ-SardorNeural"),
-        ):
-            self.voice_sel.addItem(_vl, _vv)
+        self.voice_sel.addItem("Avtomatik (matn tiliga qarab)", "")
+        try:
+            from speech.platform.windows_tts import list_voices
+
+            for v in list_voices():
+                label = f"{v.get('name', '')} ({v.get('culture', '')})"
+                self.voice_sel.addItem(label, v.get("name", ""))
+        except Exception:
+            pass
         _vi = self.voice_sel.findData(_config().tts_voice)
         if _vi >= 0:
             self.voice_sel.setCurrentIndex(_vi)
-        form.addRow("Ovoz:", self.voice_sel)
+        form.addRow("Windows SAPI ovozi:", self.voice_sel)
+
+        try:
+            from speech import audio_library
+
+            lib = audio_library.stats()
+            lib_label = QLabel(
+                f"Oldindan yozilgan audio: {lib['available']} ta mavjud. "
+                "O'zbekcha ovoz uchun `speech/audio_library/` ga WAV qo'shing."
+            )
+        except Exception:
+            lib_label = QLabel("Oldindan yozilgan audio kutubxonasi mavjud emas.")
+        lib_label.setWordWrap(True)
+        form.addRow("Audio kutubxona:", lib_label)
 
         self.speed_spin = QDoubleSpinBox()
         self.speed_spin.setRange(0.5, 2.0)
         self.speed_spin.setSingleStep(0.05)
         self.speed_spin.setDecimals(2)
         self.speed_spin.setValue(_config().tts_speed)
-        self.speed_spin.setToolTip(
-            "Ovoz tezligi (0.5-2.0). edge-tts'da foizga aylantiriladi.")
         form.addRow("Tezlik:", self.speed_spin)
 
         self.volume_spin = QSpinBox()
         self.volume_spin.setRange(0, 100)
         self.volume_spin.setSuffix(" %")
         self.volume_spin.setValue(_config().tts_volume)
-        self.volume_spin.setToolTip(
-            "Ijro balandligi (Windows MCI orqali qo'llanadi).")
         form.addRow("Balandlik:", self.volume_spin)
 
-        # --- Ovoz sinash tugmasi ---
         test_btn = QPushButton("▶  Sinab ko'r")
         test_btn.clicked.connect(self._test_voice)
         form.addRow("", test_btn)
-
-        self.model_edit = QLineEdit()
-        form.addRow("Model:", self.model_edit)
-
-        self.key_edit = QLineEdit()
-        self.key_edit.setEchoMode(QLineEdit.Password)
-        form.addRow("API kalit:", self.key_edit)
-
-        self.reveal = QCheckBox("Kalitni ko'rsatish")
-        self.reveal.toggled.connect(
-            lambda on: self.key_edit.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password))
-        form.addRow("", self.reveal)
-
-        # --- OpenRouter Multi-Model Router boshqaruvi ---
-        self.router_check = QCheckBox("Multi-model router (vazifaga qarab model tanlash)")
-        self.router_check.setChecked(bool(getattr(_config(), "openrouter_router_enabled", True)))
-        form.addRow("Router:", self.router_check)
-
-        self.mode_box = QComboBox()
-        for _m_label, _m_val in (
-            ("Auto (vazifaga mos avtomatik)", "auto"),
-            ("Smart (sifatga ustuvorlik)", "smart"),
-            ("Fast (tezkor javob)", "fast"),
-            ("Coding (dasturlash)", "coding"),
-            ("Reasoning (chuqur tahlil)", "reasoning"),
-            ("Manual (qo'lda tanlash)", "manual"),
-        ):
-            self.mode_box.addItem(_m_label, _m_val)
-        _cur_mode = getattr(_config(), "openrouter_mode", "auto")
-        _mi = self.mode_box.findData(_cur_mode)
-        if _mi >= 0:
-            self.mode_box.setCurrentIndex(_mi)
-        form.addRow("Router rejimi:", self.mode_box)
-
-        self.manual_model_box = QComboBox()
-        self.manual_model_box.setEditable(True)
-        self.manual_model_box.addItem("(standart)", "")
-        try:
-            from providers.model_registry import get_registry
-            for spec in get_registry().all_specs():
-                tag = " [PULLIK]" if spec.is_paid else ""
-                self.manual_model_box.addItem(f"{spec.display_name}{tag}", spec.model_id)
-        except Exception:
-            pass
-        _cur_man = getattr(_config(), "openrouter_manual_model", "")
-        _mni = self.manual_model_box.findData(_cur_man)
-        if _mni >= 0:
-            self.manual_model_box.setCurrentIndex(_mni)
-        elif _cur_man:
-            self.manual_model_box.setEditText(_cur_man)
-        form.addRow("Manual model:", self.manual_model_box)
-
-        self.allow_paid_check = QCheckBox("Pullik modellarga ruxsat berish")
-        self.allow_paid_check.setChecked(bool(getattr(_config(), "openrouter_allow_paid", False)))
-        form.addRow("", self.allow_paid_check)
-
-        router_btn = QPushButton("📊 Router holati va Test")
-        router_btn.clicked.connect(self._show_router_status)
-        form.addRow("", router_btn)
-
-        self.status = QLabel()
-        self.status.setWordWrap(True)
-        form.addRow(self.status)
 
         btns = QHBoxLayout()
         save = QPushButton("Saqlash")
@@ -1157,151 +928,45 @@ class SettingsDialog(QDialog):
         lay.addLayout(form)
         lay.addLayout(btns)
 
-        self.provider_box.currentIndexChanged.connect(self._load_fields)
-        self._load_fields()
-
-    def _cur(self):
-        return self.provider_box.currentData()
-
-    def _load_fields(self):
-        key = self._cur()
-        self.model_edit.setText(get_model(key))
-        self.key_edit.setText(get_env_value(PROVIDERS[key]["env"]))
-        has = "mavjud" if self.key_edit.text() else "BO'SH"
-        self.status.setText(
-            f"{PROVIDERS[key]['label']} - kalit holati: {has}. "
-            "Kalitni o'zgartirsangiz .env fayliga yoziladi.")
-
     def save(self):
-        key = self._cur()
-        set_active_provider(key)
-        set_model(key, self.model_edit.text())
         try:
             cfg = _config()
-            cfg.tts_voice = self.voice_sel.currentData()
+            cfg.tts_voice = self.voice_sel.currentData() or ""
             cfg.tts_speed = self.speed_spin.value()
             cfg.tts_volume = self.volume_spin.value()
-            cfg.openrouter_router_enabled = self.router_check.isChecked()
-            cfg.openrouter_mode = self.mode_box.currentData()
-            manual_val = self.manual_model_box.currentData()
-            if manual_val is None:
-                manual_val = self.manual_model_box.currentText().strip()
-            cfg.openrouter_manual_model = str(manual_val or "")
-            cfg.openrouter_allow_paid = self.allow_paid_check.isChecked()
         except Exception:  # noqa: BLE001
             pass
         self.companion.set_voice(self.voice_check.isChecked())
-        if self.key_edit.text().strip():
-            set_api_key(key, self.key_edit.text())
-        _reset_provider_cache()
         QMessageBox.information(
-            self, "Saqlandi",
-            f"{PROVIDERS[key]['label']} faol provider qilib tanlandi.\n"
-            "O'zgarishlar .env va config.yaml ga yozildi.")
+            self, "Saqlandi", "Ovoz sozlamalari saqlandi (AI-free Windows SAPI)."
+        )
         self.accept()
 
-    def _show_router_status(self):
-        """Router holati, modellar ro'yxati va jonli test oynasi."""
-        dlg = QDialog(self)
-        dlg.setObjectName("panel")
-        dlg.setStyleSheet(PANEL_CSS)
-        dlg.setWindowTitle("YUNA // ROUTER MONITORING & TEST")
-        dlg.setMinimumSize(560, 420)
-
-        out = QPlainTextEdit()
-        out.setReadOnly(True)
-
-        def _refresh():
-            try:
-                from providers.factory import get_router_summary
-                cfg = _config()
-                has_key = "mavjud" if cfg.openrouter_api_key else "YO'Q"
-                header = (
-                    f"OpenRouter API key: {has_key}\n"
-                    f"Router yoqilgan: {cfg.openrouter_router_enabled}\n"
-                    f"Pullik modellar ruxsati: {cfg.openrouter_allow_paid}\n"
-                    + "=" * 50 + "\n"
-                )
-                out.setPlainText(header + get_router_summary())
-            except Exception as e:
-                out.setPlainText(f"Xato: {e}")
-
-        def _run_test():
-            test_btn.setEnabled(False)
-            out.appendPlainText("\n⏳ Test so'rovi yuborilmoqda...")
-            QApplication.processEvents()
-            try:
-                from providers.factory import get_active_provider
-                prov = get_active_provider()
-                resp = prov.chat([{"role": "user", "content": "Salom, qisqa javob ber: 2+2=?"}])
-                out.appendPlainText(
-                    f"✅ Javob ({resp.model}): {resp.text[:200]}\n"
-                    f"Usage: {resp.usage}"
-                )
-            except Exception as e:
-                out.appendPlainText(f"❌ Xato: {e}")
-            finally:
-                test_btn.setEnabled(True)
-
-        _refresh()
-        btn_row = QHBoxLayout()
-        ref_btn = QPushButton("🔄 Yangilash")
-        ref_btn.clicked.connect(_refresh)
-        test_btn = QPushButton("▶ Test so'rov")
-        test_btn.clicked.connect(_run_test)
-        close_btn = QPushButton("Yopish")
-        close_btn.clicked.connect(dlg.accept)
-        btn_row.addWidget(ref_btn)
-        btn_row.addWidget(test_btn)
-        btn_row.addStretch(1)
-        btn_row.addWidget(close_btn)
-
-        lay = QVBoxLayout(dlg)
-        lay.addWidget(out)
-        lay.addLayout(btn_row)
-        dlg.exec()
-
     def _test_voice(self):
-        """Tanlangan ovozni sinab ko'rish: qisqa matnni fonda o'qib beradi."""
-        voice = self.voice_sel.currentData()
-        if not voice:
-            return
-        test_text = "Salom jonim, men Yuna. Ovozim yoqdimi?"
-        # Widget qiymatlarini GUI thread'da o'qib olamiz.
+        voice = self.voice_sel.currentData() or ""
+        test_text = "Salom, men Yuna. Ovoz sozlamalari tekshirilmoqda."
         speed = self.speed_spin.value()
         volume = self.volume_spin.value()
         import threading
 
         def _run():
-            # tools/tts_ops orqali: edge-tts (neural o'zbek ovozi).
-            # Internet bo'lmasa xato xabari ko'rsatiladi.
             import tempfile
             from pathlib import Path
             try:
                 from tools.tts_ops import synthesize_to_file
                 from tools.audio_player import play
-                prev_voice = prev_speed = None
-                try:
-                    cfg = _config()
-                    prev_voice, prev_speed = cfg.tts_voice, cfg.tts_speed
-                    cfg.tts_voice = voice
-                    cfg.tts_speed = speed
-                except Exception:  # noqa: BLE001
-                    pass
+
+                cfg = _config()
+                prev_voice, prev_speed = cfg.tts_voice, cfg.tts_speed
                 path = None
                 try:
-                    path = synthesize_to_file(
-                        test_text, tempfile.mktemp(suffix=".mp3"))
+                    cfg.tts_voice = voice
+                    cfg.tts_speed = speed
+                    path = synthesize_to_file(test_text, tempfile.mktemp(suffix=".wav"))
                     play(path, volume=volume)
                 finally:
-                    try:
-                        cfg = _config()
-                        if prev_voice is not None:
-                            cfg.tts_voice = prev_voice
-                        if prev_speed is not None:
-                            cfg.tts_speed = prev_speed
-                    except Exception:  # noqa: BLE001
-                        pass
+                    cfg.tts_voice = prev_voice
+                    cfg.tts_speed = prev_speed
                     if path:
                         try:
                             Path(path).unlink(missing_ok=True)
@@ -1897,35 +1562,6 @@ class Companion(QWidget):
         self.save_cfg()
         self.show_bubble("Musiqani tinglash: " + ("yoqilgan" if self.listen_music else "o'chirilgan"))
 
-    # ---- Skydive ON/OFF (kompanion bo'limi) ----
-    def skydive_enabled(self) -> bool:
-        try:
-            from yuna_skydive import state as skydive_state
-            return bool(skydive_state.is_enabled())
-        except Exception:
-            return False
-
-    def set_skydive(self, enabled: bool) -> None:
-        enabled = bool(enabled)
-        try:
-            from yuna_skydive import state as skydive_state
-            skydive_state.set_enabled(enabled)
-            if not enabled:
-                try:
-                    from yuna_skydive import stop_task
-                    stop_task()
-                except Exception:
-                    pass
-        except Exception:
-            self.show_bubble("Skydive holatini saqlab bo'lmadi.")
-            return
-        self.cfg["skydive_enabled"] = enabled
-        self.save_cfg()
-        self.show_bubble(
-            "Skydive: ON (yoqilgan)" if enabled else "Skydive: OFF (o'chirilgan)"
-        )
-        self.set_emotion("happy" if enabled else "neutral", dur=3, say=False)
-
     def _music_check(self):
         if not self.listen_music or self._listen_worker is not None:
             return
@@ -1973,38 +1609,10 @@ class Companion(QWidget):
                     self._finish_audio_segment()
 
     def _finish_audio_segment(self):
-        """Audio segment tugadi: WAV ga yozib, agent transkripsiya + izoh
-        beradi (fonda — UI qotmaydi)."""
+        """Audio segment tugadi (AI transkripsiya/izoh olib tashlangan)."""
         self._music_playing = False
         self._music_quiet = 0
-        chunks, secs = self._audio_seg, self._audio_seg_secs
-        rate = self._audio_seg_rate or 44100
         self._audio_seg, self._audio_seg_secs = [], 0.0
-        if not chunks or secs < 4 or self._audio_worker is not None:
-            return                              # juda qisqa yoki band
-        now = time.perf_counter()
-        if now - self._last_comment_ts < 15:    # spam oldini olish
-            return
-        self._last_comment_ts = now
-        import tempfile
-        wav = os.path.join(tempfile.gettempdir(),
-                           "aelira_listen_%d.wav" % int(time.time()))
-        try:
-            from tools.system_audio import save_wav
-            save_wav(wav, chunks, rate)
-        except Exception:  # noqa: BLE001
-            return
-        self._audio_worker = AudioCommentWorker(wav, self)
-        self._audio_worker.done.connect(self._on_audio_comment)
-        self._audio_worker.start()
-
-    def _on_audio_comment(self, ok, text):
-        self._audio_worker = None
-        if not ok:
-            self.show_bubble("Audio tahlilida xato: " + (text or "")[:100])
-            return
-        if text:
-            self.apply_reply(text)              # [emo] teg -> yuz + pufak + ovoz
 
     # ---- ovozli eslatmalar ----
     def _load_reminders(self):
@@ -2523,7 +2131,7 @@ class Companion(QWidget):
         self.apply_reply(text)
 
     def _on_inline_err(self, err):
-        self.apply_reply("[sad] Miya bilan bog'lanib bo'lmadi. Tarmoq yoki API kalitni tekshir.")
+        self.apply_reply("[sad] Javob berib bo'lmadi. Keyinroq qayta urinib ko'ring.")
 
     def _on_inline_done(self):
         if self._inline_worker is not None:
@@ -2624,20 +2232,6 @@ def build_menu(w, tray_mode=False):
     listen.setChecked(w.listen_music)
     listen.toggled.connect(w.set_listen)
     m.addAction(listen)
-    # ---- Skydive bo'limi: ON / OFF ----
-    skydive_on = w.skydive_enabled()
-    sk = m.addMenu("🤖 Skydive: " + ("ON" if skydive_on else "OFF"))
-    sk.setStyleSheet(MENU_CSS)
-    act_on = QAction("Skydive ON", sk)
-    act_on.setCheckable(True)
-    act_on.setChecked(skydive_on)
-    act_on.triggered.connect(lambda _=False: w.set_skydive(True))
-    sk.addAction(act_on)
-    act_off = QAction("Skydive OFF", sk)
-    act_off.setCheckable(True)
-    act_off.setChecked(not skydive_on)
-    act_off.triggered.connect(lambda _=False: w.set_skydive(False))
-    sk.addAction(act_off)
     m.addAction("Eslatma qo'shish").triggered.connect(w.open_reminder_dialog)
     m.addAction("Eslatmalarni ko'rish").triggered.connect(w.open_reminder_list)
     m.addAction("⏰ Uyg'onish rejasi").triggered.connect(w.open_wake_schedule)
@@ -3275,24 +2869,8 @@ def run_lock_mode() -> int:
 
 
 def run_face_enroll_mode() -> int:
-    """python companion.py --enroll-face
-    Kameradan eganing yuzini 3 marta namuna qilib saqlaydi
-    (memory/face_login/owner_emb.npy). Qulf 'need_enroll' holatidan
-    chiqishi uchun bir martalik amal."""
-    try:
-        from tools import face_ops
-    except ImportError as exc:  # noqa: BLE001
-        print(f"[XATO] face_ops yuklanmadi: {exc}")
-        return 1
-    if not face_ops.available():
-        print("[XATO] insightface o'rnatilmagan - yuz qulfi ishlamaydi.")
-        return 1
-    print("Kameraga qarab turing... (3 namuna yig'iladi)")
-    path = face_ops.enroll_owner()
-    if not path:
-        print("[XATO] Yuz namuna yig'ib bo'lmadi. Yorug'likni yaxshilab qayta urining.")
-        return 1
-    print(f"✅ Yuz ro'yxatga olindi: {path}")
+    """Yuz qulfi (ML) olib tashlangan - faqat parol ishlaydi."""
+    print("Yuz qulfi (AI/ML) olib tashlangan. Qulf parol bilan ishlaydi.")
     return 0
 
 

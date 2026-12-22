@@ -1,0 +1,29 @@
+{
+  "meta": {"description": "Deterministik FAQ. Aniq yoki fuzzy moslik; javob manbasi saqlanadi."},
+  "items": [
+    {
+      "id": "faq_identity",
+      "patterns": ["sen kimsan", "isming nima", "yuna kim", "sen kim", "seni kim yaratgan", "kim yaratgan", "imkoniyatlaring nima", "nima qila olasan"],
+      "responses": [
+        "Men Yunaman — Dostonning yordamchisiman. Windows'ni boshqaraman, fayl va terminal bilan ishlayman, musiqa qo'yaman, xotiraga yozaman. Sun'iy intellekt emas, qoidalar asosida ishlayman."
+      ],
+      "source": "knowledge/faq/faq.json"
+    },
+    {
+      "id": "faq_help",
+      "patterns": ["yordam", "help", "nima qila olasan", "buyruqlar royxati", "qanday foydalanaman"],
+      "responses": [
+        "Buyruqlar: «Chrome ni och», «D diskdan hisobot.pdf ni top», «tizim holati», «skrinshot ol», «ovozni 50% qil», «qo'shiq qo'yib ber ...», «internetdan ... qidir», «esda saqla: ...». Ba'ta buyruqlar tasdiq so'raydi."
+      ],
+      "source": "knowledge/faq/faq.json"
+    },
+    {
+      "id": "faq_offline",
+      "patterns": ["internet kerakmi", "oflayn ishlaysanmi", "internetsiz ishlaysanmi"],
+      "responses": [
+        "Ha. Asosiy suhbat, Windows buyruqlari, fayllar, xotira va ovozli javob internetsiz ishlaydi. Internet faqat onlayn qidiruv va YouTube musiqa uchun kerak."
+      ],
+      "source": "knowledge/faq/faq.json"
+    }
+  ]
+}

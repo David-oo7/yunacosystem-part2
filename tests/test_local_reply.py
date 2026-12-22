@@ -89,59 +89,31 @@ class ManagerFallbackTestCase(unittest.TestCase):
         state.reset()
         self._env = os.environ.get("USERBOT_LOCAL_FALLBACK")
         os.environ["USERBOT_LOCAL_FALLBACK"] = "1"
-        self.notices: list[str] = []
+        manager._local_streak = 0
+        manager._local_alert_at = 0.0
+        self.notices = []
         manager.set_notifier(lambda _owner, text: self.notices.append(text))
 
     def tearDown(self):
         state.reset()
         manager.set_notifier(None)
+        manager._local_streak = 0
+        manager._local_alert_at = 0.0
         if self._env is None:
             os.environ.pop("USERBOT_LOCAL_FALLBACK", None)
         else:
             os.environ["USERBOT_LOCAL_FALLBACK"] = self._env
 
-    def test_ai_error_falls_back_to_local_and_notifies_owner(self):
-        class BrokenProvider:
-            def chat(self, messages):
-                raise RuntimeError("401 Unauthorized")
+    def test_generate_reply_is_local_and_ai_free(self):
+        reply, source = manager._generate_reply("salom", peer_id=5, owner=7)
+        self.assertTrue(reply)
+        self.assertIn(source, ("local", "hold"))
 
-        with mock.patch(
-            "providers.factory.get_active_provider", return_value=BrokenProvider()
-        ):
-            for _ in range(3):
-                reply, source = manager._generate_reply("salom")
-                self.assertTrue(reply)
-                self.assertEqual(source, "local")
-
-        self.assertEqual(state.mode(), state.MODE_LOCAL)
-        self.assertTrue(any("Lokal rejimga" in item for item in self.notices))
-        self.assertEqual(state.snapshot()["last_ai_error"], "401")
-
-
-class BreakerTestCase(unittest.TestCase):
-    def setUp(self):
-        state.reset()
-
-    def tearDown(self):
-        state.reset()
-
-    def test_switch_to_local_after_threshold(self):
-        self.assertFalse(state.on_ai_failure("401"))
-        self.assertEqual(state.mode(), state.MODE_AI)
-        self.assertFalse(state.on_ai_failure("401"))
-        self.assertTrue(state.on_ai_failure("401"))
-        self.assertEqual(state.mode(), state.MODE_LOCAL)
-
-    def test_probe_and_return_to_ai(self):
-        for _ in range(3):
-            state.on_ai_failure("429")
-        self.assertEqual(state.mode(), state.MODE_LOCAL)
-        self.assertTrue(state.probe_due(now=1e12))
-        state.mark_probe(now=1e12)
-        self.assertFalse(state.probe_due(now=1e12 + 1))
-        self.assertTrue(state.on_ai_success())
-        self.assertEqual(state.mode(), state.MODE_AI)
-        self.assertEqual(state.fails(), 0)
+    def test_local_alert_notifies_owner(self):
+        for _ in range(10):
+            manager._note_local_reply_sent(7)
+        self.assertEqual(len(self.notices), 1)
+        self.assertIn("Lokal dvigatel", self.notices[0])
 
 
 if __name__ == "__main__":

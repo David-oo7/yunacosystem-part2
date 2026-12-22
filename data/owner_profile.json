@@ -50,7 +50,7 @@
     {
       "id": "projects",
       "mavzu": ["loyiha", "loyihalari", "nima yarat", "nima qiladi", "yuna", "elora", "uzuklar hukumdori", "fanclub", "gandalf", "telegram bot", "botlar", "ilova"],
-      "javob_matni": "Doston Yuna (Telegram user-bot va Windows/Android AI yordamchi), UzuklarHukumdori_FanClub (Django va Gandalf AI fan sayti) va Elora (2D animatsion AI hamroh) loyihalarini yaratgan. Yana Telegram botlar, AI agentlar hamda Windows va Android ilovalari ustida ishlaydi.",
+      "javob_matni": "Doston Yuna (Telegram user-bot va Windows yordamchi), UzuklarHukumdori_FanClub (Django va Gandalf AI fan sayti) va Elora (2D animatsion AI hamroh) loyihalarini yaratgan. Yana Telegram botlar, AI agentlar hamda Windows ilovalari ustida ishlaydi.",
       "ochiqlik": "ochiq"
     },
     {
@@ -74,8 +74,8 @@
     },
     {
       "id": "tech_env",
-      "mavzu": ["qaysi til", "dasturlash tili", "python", "django", "postgresql", "neon", "render", "git", "github", "vs code", "texnologiya", "windows", "android", "kali", "ai model", "gemini", "groq", "mistral", "openrouter"],
-      "javob_matni": "Doston Python, Django, PostgreSQL (Neon), Git/GitHub, VS Code, Render va draw.io bilan ishlaydi. AI modellardan Gemini, Groq, Mistral, Together AI, DeepInfra va OpenRouter'dan foydalanadi. Kompyuteri Windows'da, qo'shimcha Android va Kali Linux ham bor.",
+      "mavzu": ["qaysi til", "dasturlash tili", "python", "django", "postgresql", "neon", "render", "git", "github", "vs code", "texnologiya", "windows", "kali"],
+      "javob_matni": "Doston Python, Django, PostgreSQL (Neon), Git/GitHub, VS Code, Render va draw.io bilan ishlaydi. Kompyuteri Windows'da, qo'shimcha Kali Linux ham bor.",
       "umumiy_javob": "Doston dasturlash bilan ishlaydi, asosan Python va zamonaviy texnologiyalardan foydalanadi.",
       "ochiqlik": "cheklangan"
     },

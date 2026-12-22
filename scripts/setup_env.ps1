@@ -133,9 +133,6 @@ if (-not $SkipPip) {
         }
         if (-not $ok) { Log "DIQQAT: $req to'liq o'rnatilmagan bo'lishi mumkin" }
     }
-    # edge-tts versiyasi muhim: eski 6.1.12 Microsoft'dan 403 oladi
-    & $pythonExe -m pip install --disable-pip-version-check --upgrade "edge-tts>=7.3.1" *>> $LogFile
-    Log "edge-tts tekshirildi (ovozli javob uchun 7.3.1+ kerak)"
 }
 
 # ---------------------------------------------------------------
@@ -164,7 +161,7 @@ function Get-EnvMachine([string]$path) {
 
 # Shablon asosida kalitlari BO'SH yangi .env yaratadi.
 function New-EnvFile([string]$path, [string]$templatePath, [string]$hostName) {
-    $body = "TELEGRAM_BOT_TOKEN=`nALLOWED_USER_IDS=`nGROQ_API_KEY="
+    $body = "TELEGRAM_BOT_TOKEN=`nALLOWED_USER_IDS=`nBACKEND_API_KEY="
     if (Test-Path $templatePath) {
         $body = (Get-Content -Path $templatePath -Raw).TrimEnd()
     }

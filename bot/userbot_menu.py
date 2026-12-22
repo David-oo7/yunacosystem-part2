@@ -512,11 +512,7 @@ def status_text() -> str:
     try:
         from userbot.local_reply import state as local_state
 
-        snap = local_state.snapshot()
-        lines.append(
-            f"AI rejimi: {snap.get('reply_mode', '?')} · "
-            f"xatolar: {snap.get('ai_fail_count', 0)}"
-        )
+        lines.append("Rejim: Deterministik (AI'siz)")
     except Exception:  # noqa: BLE001 - holat matni botni yiqitmasin
         pass
     return "\n".join(line for line in lines if line)

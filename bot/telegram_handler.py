@@ -1,8 +1,7 @@
 """
-Telegram bot - matn, foto, hujjat va ovozli xabarlarni qabul qiladi.
-Barcha ogir ishlar (LLM, tool'lar) event loop'ni bloklamasligi uchun
-alohida thread'da bajariladi (asyncio.to_thread) - shu tufayli kamera
-oqimi va boshqa xabarlar parallel ishlashda davom etadi.
+Telegram bot - matn, hujjat va buyruqlarni qabul qiladi.
+Barcha ogir ishlar (deterministik yadro, tool'lar) event loop'ni bloklamasligi
+uchun alohida thread'da bajariladi (asyncio.to_thread).
 """
 import asyncio
 import logging
@@ -47,16 +46,15 @@ def _local_only_message(action: str, exc: Exception) -> str:
         return (
             f"⚠️ «{action}» kompyuterda bajariladi va faylni Telegram'ga yuboradi. "
             "Bot hozir cloud'da ishlayapti, shuning uchun bu tugma ishlamaydi.\n"
-            "AI orqali so'rang yoki botni kompyuterda ishga tushiring."
+            "Buyruqni kompyuterdagi botga yozing."
         )
     return f"⚠️ {action} bajarilmadi: {exc}"
 from memory import db as memory_db
-from bot import file_browser, image_explainer, sleep_plan, userbot_menu
+from bot import file_browser, sleep_plan, userbot_menu
 from userbot import manager as userbot_manager, store as userbot_store
 
 MENU_BUTTON = "📋 Menyu"
 SCREENSHOT_BUTTON = "📸 Skrinshot"
-ANALYZE_SCREEN_BUTTON = "🔍 Ekranni tahlil qil"
 CAM_VIDEO_BUTTON = "🎬 Kameradan video"
 APPS_BUTTON = "📱 Dasturlar"
 POWER_BUTTON = "⏻ Quvvat"
@@ -69,7 +67,7 @@ USERBOT_BUTTON = "👤 Userbot"
 MAIN_KEYBOARD = ReplyKeyboardMarkup(
     [
         [KeyboardButton(MENU_BUTTON), KeyboardButton(USERBOT_BUTTON)],
-        [KeyboardButton(SCREENSHOT_BUTTON), KeyboardButton(ANALYZE_SCREEN_BUTTON)],
+        [KeyboardButton(SCREENSHOT_BUTTON)],
         [KeyboardButton(CAM_VIDEO_BUTTON), KeyboardButton(MUSIC_BUTTON)],
         [KeyboardButton(STATS_BUTTON), KeyboardButton(POWER_BUTTON)],
         [KeyboardButton(APPS_BUTTON), KeyboardButton(STATUS_BUTTON)],
@@ -91,15 +89,8 @@ def _allowed(user_id: int) -> bool:
 
 
 def _model_label() -> str:
-    """Joriy provider+modelning qisqa nomi (foydalanuvchiga ko'rsatish uchun)."""
-    provider = config.active_provider
-    if provider == "groq":
-        model = config.groq_model
-    else:
-        model = config.openrouter_model
-    # Legacy Markdown'da "_" italic boshlaydi: "yuna_backend" xabarni buzadi.
-    # Nomni bo'sh joy bilan ko'rsatamiz (kod ichidagi model xavfsiz).
-    return f"{provider.replace('_', ' ').capitalize()} (`{model}`)"
+    """Joriy dvigatel nomi (foydalanuvchiga ko'rsatish uchun)."""
+    return "Deterministik yadro (AI yo'q)"
 
 
 def _apps_keyboard() -> InlineKeyboardMarkup:
@@ -270,7 +261,7 @@ async def menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         update.message,
         f"⚙️ **Sozlamalar**\n"
         f"Model: {_model_label()}\n\n"
-        f"Ovozli javob o'chirilgan. Faqat matn orqali yozing.\n\n"
+        f"Ovozli javob: /voice <matn> buyrug'i (Windows SAPI).\n\n"
         f"👤 Userbot — shaxsiy akkauntni ulash, javoblar va chat qoidalari.",
         reply_markup=MAIN_KEYBOARD,
         parse_mode="Markdown",
@@ -290,16 +281,6 @@ async def screenshot_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.message.reply_text(
             _local_only_message("Skrinshot", exc), reply_markup=MAIN_KEYBOARD
         )
-
-
-async def analyze_screen_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
-    if not _allowed(user_id):
-        return
-    await update.message.reply_text("🔍 Ekran tahlil qilinmoqda...")
-    await _run_orchestrator(
-        update, context, "Ekrandan skrinshot ol va nima ko'rinayotganini batafsil tushuntir"
-    )
 
 
 async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -326,44 +307,9 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         update.message,
         f"ℹ️ **Agent holati**\n\n"
         f"• Model: {_model_label()}\n"
-        f"• Ovozli javob: o'chiq\n\n{server_status}",
+        f"• Ovozli javob: /voice <matn> (Windows SAPI)\n\n{server_status}",
         reply_markup=MAIN_KEYBOARD,
         parse_mode="Markdown",
-    )
-
-
-async def router_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """OpenRouter multi-model router holatini ko'rish va rejimni almashtirish."""
-    user_id = update.effective_user.id
-    if not _allowed(user_id):
-        return
-    from providers.factory import get_router_summary, set_router_mode
-    from providers.ai_router import ALL_MODES
-
-    args = context.args or []
-    if args:
-        mode = args[0].strip().lower()
-        manual_model = args[1].strip() if len(args) > 1 else ""
-        if mode not in ALL_MODES:
-            await update.message.reply_text(
-                f"❌ Noma'lum rejim: {mode}\n"
-                f"Mavjud rejimlar: {', '.join(ALL_MODES)}\n"
-                f"Misol: /router smart  yoki  /router manual google/gemma-4-31b-it:free"
-            )
-            return
-        config.openrouter_mode = mode
-        if mode == "manual" and manual_model:
-            config.openrouter_manual_model = manual_model
-        msg = set_router_mode(mode, manual_model)
-        await update.message.reply_text(msg)
-        return
-
-    summary = get_router_summary()
-    if len(summary) > 3800:
-        summary = summary[:3800] + "\n... [qisqartirildi]"
-    await update.message.reply_text(
-        f"{summary}\n\n"
-        f"Rejimni o'zgartirish: /router <{'|'.join(ALL_MODES)}>"
     )
 
 
@@ -372,63 +318,22 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _allowed(user_id):
         return
     await update.message.reply_text(
-        "❓ **Qanday foydalanish?**\n\n"
-        "**Oddiy yozuv** (tavsiya) — hech qanday buyruq shart emas:\n"
-        "• «salom» / «qalaysan»\n"
-        "• «Chrome ni och» / «Notepad och»\n"
-        "• «D diskdagi report.pdf ni top»\n"
-        "• «ekranda nima bor?» / «ekranni tahlil qil»\n"
-        "• «ovozni 30% qil» / «yorqinlikni 60% qil»\n"
-        "• «qo'shiqni to'xtat» / «keyingi qo'shiq»\n"
-        "• «yutubdan Sevara ni qo'yib ber» / «kutubxonani ko'rsat»\n"
-        "• «internetsidan ... ni qidirib, menga xulosa ber»\n"
-        "• «batareya qancha qoldi?» / «tizim holati»\n"
-        "• «qanday oynalar ochiq?» / «Chrome oynasini kengaytir»\n"
-        "• «nima lag qilyapti?» / «X dasturini yop»\n"
-        "• «wifi qanday?» / «internet tezligini o'lch»\n"
-        "• «uxlahquv rejimiga o'tkaz» / «ekrani blokla»\n"
-        "• «ertaga 7:30 da uyg'onib, botni ishga tushir» / «uyg'onish rejasini bekor qil»\n"
-        "• «internetsidan ... ni qidir» / «youtube da ... ni och»\n"
-        "• «ekranni 15 soniya yozib ol»\n"
-        "• «ekrandagi X tugmasini bos» (skrinshot tahlili orqali)\n"
-        "• «loyihani indeksla» / «testlarni ishga tushir»\n"
-        "• «git status» / «commit qil» / «server ko'rik qil»\n\n"
-        "**Rasm va fayl yuborish:**\n"
-        "• 📷 Foto yuborsang — darhol tushuntiraman; izoh yozsang, izohdagi savolga javob beraman\n"
-        "• ✏️ Rasmda doira/strelka bilan belgilagan narsang haqida aytaman\n"
-        "• 💬 Rasmdan keyin 30 daqiqa ichida savol bersang — o'sha rasmga tayanaman\n"
-        "• 📄 Hujjat yuborsang — laptopga saqlayman\n"
-        "• 🎤 Ovozli xabar — matnga aylantirib bajaraman\n\n"
-        "**Papkalarda yurish va fayl olish:**\n"
-        "• /pwd — hozirgi papka · /ls — papka ichi (/ls 2 — keyingi sahifa)\n"
-        "• /cd — Ish stoli (faqat ish stolidagi fayllar) · /cd «nom|raqam|..» — papkaga kirish\n"
-        "• /get «nom|raqam» — faylni shu chatga yuborish (49 MB gacha)\n"
-        "• /find «so'z» — hozirgi papka ichidan nom bo'yicha qidirish\n"
-        "• Faqat FILE_ROOTS dagi papkalar; .env, kalitlar va sessiyalar yuborilmaydi.\n\n"
-        "**Tugmalar:**\n"
-        "📋 Menyu — sozlamalar\n"
-        "📸 Skrinshot — tezkor skrinshot\n"
-        "🔍 Ekranni tahlil qil — ekranni AI bilan tahlil qilish\n"
-        "🎬 Kameradan video — kameradan 5 yoki 15 soniyalik video olish\n"
-        "📊 Tizim holati — CPU/RAM/disk/batareya\n"
-        "⏻ Quvvat — sleep/lock/hibernate + uyg'onish (wake) rejasi\n"
-        "📱 Dasturlar — tezkor dastur ochish\n"
-        "🎵 Musiqa — YouTube'dan qo'shiq topib ijro etish, lokal kutubxona\n"
-        "Xavfli amallar (o'chirish, terminal, sleep va h.k.) tasdiq tugmasi bilan so'raladi.",
+        "❓ **Yordam**\n\n"
+        "Buyruqlar (qo'shtirnoqsiz yozing):\n"
+        "• «Chrome ni och», «Notepad ni yop»\n"
+        "• «D diskdan hisobot.pdf ni top», «hisobot.pdf faylini o'qib ber»\n"
+        "• «tizim holati», «nima lag qilyapti»\n"
+        "• «skrinshot ol», «kameradan rasm ol», «ekranni 10 soniya yozib ol»\n"
+        "• «ovozni 30% qil», «yorqinlikni 60% qil»\n"
+        "• «qo'shiqni to'xtat», «keyingi qo'shiq», «Sevara ni qo'yib ber»\n"
+        "• «yutubdan ... top» / «kutubxonani ko'rsat»\n"
+        "• «internetdan ... qidir», «https://... sahifasini o'qib ber»\n"
+        "• «esda saqla: ...», «nimani eslaysan»\n"
+        "• «terminal: dir», «https://google.com sahifasini ochish»\n"
+        "• «/voice Salom» — ovozli javob (Windows SAPI)\n\n"
+        "Xavfli amallar (o'chirish, terminal, o'chirish/qayta yuklash) tasdiq so'raydi.\n"
+        "Rasm tahlili, ovozli xabar -> matn va AI suhbati olib tashlangan.",
         reply_markup=MAIN_KEYBOARD,
-        parse_mode="Markdown",
-    )
-
-
-def _cam_video_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        [
-            [
-                InlineKeyboardButton("5 soniya", callback_data="camvid_5"),
-                InlineKeyboardButton("15 soniya", callback_data="camvid_15"),
-            ],
-            [InlineKeyboardButton("⬅️ Orqaga", callback_data="menu_back")],
-        ]
     )
 
 
@@ -480,7 +385,7 @@ from bot.power_menu import (  # noqa: E402 - quvvat/qulf moduli
 
 # ---- Musiqa bo'limi: YouTube qidiruv, ijro va lokal kutubxona ----
 
-# Tugmadan keyin kutilayotgan matn turi (LLM'ga yuborilmaydi - «Sevara» kabi
+# Tugmadan keyin kutilayotgan matn turi (yadroga yuborilmaydi - «Sevara» kabi
 # qisqa nomni model boshqa ma'noda tushunishi mumkin).
 _PENDING_MUSIC_KEY = "pending_music_kind"
 _MUSIC_KINDS = ("search", "pick", "add", "lib")
@@ -765,45 +670,47 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Ovozli xabar yuborilganda: matnga aylantirib (Whisper), oddiy matn kabi
-    ishlaydi - ya'ni ovoz bilan laptopni boshqarish mumkin."""
+async def voice_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """ /voice <matn> - matnni AI-free TTS (Windows SAPI) bilan ovozga aylantiradi."""
     user_id = update.effective_user.id
     if not _allowed(user_id):
         return
-
-    voice = update.message.voice or update.message.audio
-    if voice is None:
-        return
-    tg_file = await context.bot.get_file(voice.file_id)
-    suffix = ".oga" if update.message.voice else (Path(voice.file_name or "audio.mp3").suffix or ".mp3")
-    path = _incoming_dir() / f"voice_{int(time.time() * 1000)}{suffix}"
-    await tg_file.download_to_drive(str(path))
-
-    stop = asyncio.Event()
-    typing_task = asyncio.create_task(
-        _keep_typing(update.effective_chat.id, context, stop)
-    )
-    try:
-        voice_ops = _tool_module("voice_ops")
-        text = await asyncio.to_thread(voice_ops.transcribe, str(path))
-    finally:
-        stop.set()
-        typing_task.cancel()
-
-    if not text or text.startswith("Xato"):
-        await _send_text(
-            update.effective_message, f"🎤 {text}", reply_markup=MAIN_KEYBOARD
+    text = " ".join(context.args or []).strip()
+    if not text:
+        await update.message.reply_text(
+            "Ovozli javob uchun matn yozing. Masalan: /voice Salom, men Yuna.",
+            reply_markup=MAIN_KEYBOARD,
         )
         return
+    try:
+        from core.local_reply.normalize import detect_language
+        from speech.platform.telegram_audio import synthesize_voice
 
-    await _send_text(
-        update.effective_message,
-        f"🎤 Aytganing: «{text.strip()[:200]}»",
-        reply_markup=None,
+        path = await asyncio.to_thread(synthesize_voice, text, "", detect_language(text))
+        with open(path, "rb") as fh:
+            if str(path).lower().endswith((".ogg", ".oga", ".opus")):
+                await update.message.reply_voice(voice=fh, caption=text[:200])
+            else:
+                await update.message.reply_audio(audio=fh, title="Yuna")
+    except Exception as exc:  # noqa: BLE001 - bot yiqilmasin
+        await update.message.reply_text(
+            f"⚠️ Ovoz yaratilmadi: {exc}\n"
+            "O'zbekcha ovoz uchun oldindan yozilgan audio qo'shing "
+            "(speech/audio_library) yoki rus/ingliz matnini sinab ko'ring.",
+            reply_markup=MAIN_KEYBOARD,
+        )
+
+
+async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Ovozli xabar qabul qilinadi, lekin matnga aylantirish (AI/Whisper) o'chirilgan."""
+    user_id = update.effective_user.id
+    if not _allowed(user_id):
+        return
+    await update.message.reply_text(
+        "🎤 Ovozli xabarni matnga aylantirish (Whisper/AI) olib tashlangan. "
+        "Iltimos, buyruqni matn bilan yozing. Ovozli javob olish uchun: /voice <matn>.",
+        reply_markup=MAIN_KEYBOARD,
     )
-    # Matnni oddiy xabar kabi orchestrator'ga beramiz
-    await _run_orchestrator(update, context, text.strip())
 
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -821,7 +728,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Vaqt kutilayotgan bo'lsa-yu foydalanuvchi menyu tugmasini bossa -
     # rejalashtirish bekor qilinadi va tugma odatdagi yo'lidan yuradi.
     _menu_labels = {
-        MENU_BUTTON, SCREENSHOT_BUTTON, ANALYZE_SCREEN_BUTTON,
+        MENU_BUTTON, SCREENSHOT_BUTTON,
         CAM_VIDEO_BUTTON, APPS_BUTTON, POWER_BUTTON, STATS_BUTTON, STATUS_BUTTON,
         HELP_BUTTON, MUSIC_BUTTON, USERBOT_BUTTON,
     }
@@ -836,7 +743,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.pop(key, None)
 
     # Userbot oqimi: telefon / kod / 2FA parol / chat ID kutilmoqda.
-    # Kod va parol LLM'ga yuborilmaydi va o'qilgach o'chiriladi.
+    # Kod va parol yadroga yuborilmaydi va o'qilgach o'chiriladi.
     if await userbot_menu.handle_pending(update, context, text):
         return
 
@@ -849,9 +756,6 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if text == SCREENSHOT_BUTTON:
         await screenshot_command(update, context)
-        return
-    if text == ANALYZE_SCREEN_BUTTON:
-        await analyze_screen_command(update, context)
         return
     if text == CAM_VIDEO_BUTTON:
         await cam_video_command(update, context)
@@ -879,7 +783,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if await _handle_passcode_change(update, context, text):
         return
 
-    # Qulf paroli kutilmoqda: parol LLM'ga yuborilmaydi.
+    # Qulf paroli kutilmoqda: parol yadroga yuborilmaydi.
     if await _handle_unlock_password(update, context, text):
         return
 
@@ -890,8 +794,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if pending_music and await _handle_music_pending(update, context, pending_music, text):
         return
 
-    # Rejalashtirilgan uyqu: keyingi matn - vaqt. LLM'ga yuborilmaydi, chunki
-    # «22:30» kabi qisqa javobni model boshqa ma'noda tushunishi mumkin.
+    # Rejalashtirilgan uyqu: keyingi matn - vaqt. yadroga yuborilmaydi, chunki
+    # «22:30» kabi qisqa javobni yadro boshqa ma'noda tushunishi mumkin.
     pending_kind = context.user_data.get(_PENDING_SLEEP_KEY)
     if pending_kind:
         if text.strip().lower() in _SLEEP_CANCEL_WORDS:
@@ -917,11 +821,6 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    # Oxirgi rasm xotirada bo'lsa, savol o'sha rasmga tayanib javob oladi
-    # (reja 5.2). True bo'lsa oddiy LLM zanjiri ishlamaydi.
-    if await image_explainer.handle_followup(update, context, text):
-        return
-
     # «Kompyuterni qulfla» -> loyiha qulfi (Windows qulfi emas).
     if text.strip().lower().rstrip("!.") in LOCK_WORDS:
         await update.message.reply_text(
@@ -936,7 +835,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    # Asosiy yo'l: LLM + tool'lar (event loop'ni bloklamaydi)
+    # Asosiy yo'l: deterministik yadro + tool'lar (event loop'ni bloklamaydi)
     await _run_orchestrator(update, context, text)
 
 
@@ -1301,16 +1200,13 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("unlock", unlock_command))
     app.add_handler(CommandHandler("passcode", passcode_command))
     app.add_handler(CommandHandler("music", music_command))
+    app.add_handler(CommandHandler("voice", voice_reply_command))
     app.add_handler(CommandHandler("stats", stats_command))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("status", status_command))
-    app.add_handler(CommandHandler("router", router_command))
     # Fayl brauzeri (/pwd /ls /cd /get /find). Matn handler'idan OLDIN
     # ro'yxatga olinadi - aks holda buyruqlar LLM router'iga tushib ketadi.
     file_browser.register(app)
-    # Rasm tushuntirish: foto va rasm-hujjat (reja 8.3). Matn handler'idan
-    # OLDIN ulanadi - shunda foto matnli AI zanjiriga tushib ketmaydi.
-    image_explainer.register(app)
     # Userbot sozlamalari (/userbot, /sozlamalar va ub_* tugmalari).
     userbot_menu.register(app)
     # Matn, hujjat va ovoz - barchasi qabul qilinadi

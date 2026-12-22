@@ -1,7 +1,7 @@
 """
 Ishga tushirish nuqtasi: `python main.py`
 Rol (AELIRA_ROLE) ga qarab:
-  - hub    : Telegram bot + LLM + mahalliy tool'lar (bitta kompyuter).
+  - hub    : Telegram bot + deterministik yadro + mahalliy tool'lar.
   - server : bitta backend — REST/WS API (Windows va boshqa mijozlar) + Telegram bot.
 """
 import logging
@@ -14,26 +14,10 @@ setup_logging()
 logger = logging.getLogger(__name__)
 
 
-def _active_key_and_model():
-    """Faol provider uchun (api_key, model, env_name) qaytaradi."""
-    provider = config.active_provider
-    if provider == "groq":
-        return config.groq_api_key, config.groq_model, "GROQ_API_KEY"
-    return config.openrouter_api_key, config.openrouter_model, "OPENROUTER_API_KEY"
-
-
 def check_config():
-    """Rolga mos konfiguratsiya tekshiruvi. FATAL muammolar ro'yxatini qaytaradi
-    (bular bo'lsa ishga tushirish to'xtaydi)."""
+    """Rolga mos konfiguratsiya tekshiruvi. FATAL muammolar ro'yxati."""
     problems = []
     if config.role == "server" or config.cloud_mode:
-        # Backend uchun LLM kaliti shart (suhbat ishlashi uchun).
-        api_key, _model, env_name = _active_key_and_model()
-        if not api_key:
-            problems.append(
-                f"{env_name} .env faylida to'ldirilmagan (backend server uchun "
-                f"LLM kaliti kerak; faol provider: {config.active_provider})"
-            )
         # Cloud'da API kalitsiz ochiq qolmasin.
         if config.cloud_mode and not config.backend_api_key:
             problems.append(
@@ -41,15 +25,9 @@ def check_config():
             )
         return problems
 
-    # Hub roli: Telegram + LLM shart.
+    # Hub roli: Telegram token va ruxsat etilgan foydalanuvchilar kerak.
     if not config.telegram_token:
         problems.append("TELEGRAM_BOT_TOKEN .env faylida to'ldirilmagan")
-    api_key, _model, env_name = _active_key_and_model()
-    if not api_key:
-        problems.append(
-            f"{env_name} .env faylida to'ldirilmagan (faol provider: "
-            f"{config.active_provider})"
-        )
     if not config.allowed_user_ids:
         problems.append(
             "ALLOWED_USER_IDS bo'sh - bot hech kimga javob bermaydi. "
@@ -80,11 +58,6 @@ def get_warnings():
                 "(BACKEND_DEFAULT_USER_ID ishlatiladi)."
             )
     return warnings
-
-
-def _active_model_label() -> str:
-    _key, model, _env = _active_key_and_model()
-    return f"{config.active_provider} ({model})"
 
 
 def _run_server():
@@ -124,9 +97,9 @@ def _run_hub():
     from bot.telegram_handler import build_app
     from core import render_lease
 
-    model_label = _active_model_label()
-    logger.info("Hub ishga tushdi. Model: %s", model_label)
-    print(f"Hub ishga tushdi. Model: {model_label} | Qurilma: {config.device_name} ({config.device_id})")
+    engine_label = "Deterministik yadro (AI-free)"
+    logger.info("Hub ishga tushdi. %s", engine_label)
+    print(f"Hub ishga tushdi. {engine_label} | Qurilma: {config.device_name} ({config.device_id})")
 
     # Bitta token - bitta poller: Render'dagi bot lokal bot ishlaguncha kutadi.
     # Yangi tuzilmada bot faqat cloud'da ishlaydi -> BOT_LEASE_ENABLED=0.

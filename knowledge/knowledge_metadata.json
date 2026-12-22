@@ -1,0 +1,18 @@
+{
+  "version": "3.0",
+  "updated": "2026-12-22",
+  "primary_language": "uz",
+  "languages": ["uz", "ru", "en"],
+  "sources": [
+    {"name": "commands", "path": "knowledge/commands/commands.json", "type": "intent"},
+    {"name": "faq", "path": "knowledge/faq/faq.json", "type": "response"},
+    {"name": "synonyms", "path": "knowledge/synonyms/synonyms.json", "type": "dictionary"},
+    {"name": "local_intents", "path": "resources/yuna_intents.json", "type": "response"},
+    {"name": "lrn", "path": "data/local_responses/lrn_responses.json", "type": "response"}
+  ],
+  "confidence_scale": "0.0-1.0",
+  "rules": {
+    "no_fabrication": true,
+    "source_is_kept": true
+  }
+}

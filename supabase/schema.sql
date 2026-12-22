@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Yuna - Supabase (Postgres) sxemasi  [Fase 0: SQL Editor'da ishga tushiring]
 -- ----------------------------------------------------------------------------
--- Uta komponent (laptop/bot + Android telefon) shu BITTA bazani bo'lishadi.
+-- Barcha komponentlar (laptop/bot + Windows mijoz) shu BITTA bazani bo'lishadi.
 -- Telefon: anon key + o'z JWT (RLS `owner_id = auth.uid()` himoyasi).
 -- Laptop/bot: service_role (RLS'ni aylanib o'tadi) + AE_OWNER_UID bilan yozadi.
 -- MUHO: `AE_OWNER_UID` (laptop env) = telefon hisobining auth.uid() (uuid)

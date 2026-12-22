@@ -1,7 +1,7 @@
 [project]
 name = "yuna-backend"
 version = "1.0.0"
-description = "Yuna AI - Windows va Telegram uchun backend (REST/WS + bot)"
+description = "Yuna - Windows va Telegram uchun deterministik backend (REST/WS + bot)"
 requires-python = ">=3.12"
 
 # Cloud (Render) faqat shu ro'yxatdagi yengil kutubxonalarni o'rnatadi.
@@ -12,7 +12,6 @@ dependencies = [
     "uvicorn>=0.30,<1",
     "PyYAML==6.0.2",
     "python-dotenv==1.0.1",
-    "openai==1.51.0",
     "httpx==0.27.2",
     "psycopg2-binary>=2.9,<3",
 ]

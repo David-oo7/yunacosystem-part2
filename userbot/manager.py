@@ -16,7 +16,6 @@ import time
 from collections import deque
 
 from core.config import config
-from providers.base import looks_like_error_reply
 from userbot import chat_state, store
 from userbot.local_reply import engine as local_engine
 from userbot.local_reply import state as local_state
@@ -33,7 +32,6 @@ from userbot.rules import USERBOT_RULES, detect_alerts, report_text
 logger = logging.getLogger(__name__)
 
 # Qoidalar `userbot/rules.py` da (YUNA_QOIDALARI.txt asosida).
-SYSTEM_PROMPT = USERBOT_RULES
 
 # Bir chatdan bir xil sabab bilan hisobot 10 daqiqada bir martadan ko'p ketmasin.
 REPORT_COOLDOWN = 600
@@ -196,8 +194,8 @@ def _note_local_reply_sent(owner: int) -> None:
         return
     if _notify(
         owner,
-        f"⚠️ AI uzoq vaqt ishlamayapti: {_local_streak} ta xabar lokal rejimda "
-        "javoblandi. AI'ni tekshiring.",
+        f"⚠️ Lokal dvigatel: {_local_streak} ta xabar ketma-ket lokal javob bilan "
+        "javoblandi.",
     ):
         _local_alert_at = now
 
@@ -439,66 +437,6 @@ def resolve_chat(identifier: str) -> tuple[int, str]:
 
 # ---- Javob yo'li ----
 
-def _chat_with_timeout(provider, messages: list[dict], timeout: float):
-    """AI javobini ko'pi bilan `timeout` soniyada oladi.
-
-    Model osilib qolsa asosiy oqim kutib qolmaydi: TimeoutError ko'tariladi
-    va lokal rejimga o'tiladi.
-    """
-    outcome: dict = {}
-
-    def runner() -> None:
-        try:
-            outcome["value"] = provider.chat(messages)
-        except BaseException as exc:  # noqa: BLE001 - chaqiruvchiga uzatamiz
-            outcome["error"] = exc
-
-    thread = threading.Thread(target=runner, daemon=True, name="userbot-ai")
-    thread.start()
-    thread.join(max(0.0, timeout))
-    if thread.is_alive():
-        raise TimeoutError(f"{timeout:.0f} soniyada javob kelmadi")
-    if "error" in outcome:
-        raise outcome["error"]
-    return outcome.get("value")
-
-
-def _error_reason(exc: Exception) -> str:
-    """AI xatosini qisqa turga ajratadi: 401/402/429/5xx/timeout/other."""
-    text = f"{type(exc).__name__}: {exc}".lower()
-    for code in ("401", "403", "402", "429"):
-        if code in text:
-            return code
-    if "timeout" in text or "vaqt" in text or "kutmadi" in text:
-        return "timeout"
-    if any(
-        word in text
-        for word in ("model_not_found", "model not found", "modelnotfound", "does not exist")
-    ):
-        return "model_not_found"
-    if any(
-        word in text
-        for word in ("content_policy", "content policy", "content_filter", "safety", "blocked by policy")
-    ):
-        return "content_policy"
-    match = re.search(r"\b5\d\d\b", text)
-    if match:
-        return "5xx"
-    return "other"
-
-
-def _fallback_category(reason: str) -> str:
-    """Log uchun sabab turi: auth/quota_exceeded/payment/timeout/server/..."""
-    return {
-        "401": "auth",
-        "403": "auth",
-        "429": "quota_exceeded",
-        "402": "payment",
-        "timeout": "timeout",
-        "5xx": "server",
-    }.get(reason, reason or "other")
-
-
 def _generate_reply(
     text: str,
     history: list[dict] | None = None,
@@ -506,81 +444,21 @@ def _generate_reply(
     peer_id: int = 0,
     owner: int = 0,
 ) -> tuple[str, str]:
-    """Javob qaytaradi: (matn, manba). Manba: ai / local / hold / ''.
+    """Lokal (AI'siz) javob qaytaradi: (matn, manba). Manba: local / hold / ''.
 
-    Tartib: AI -> (xato bo'lsa) lokal tizim -> "ushlab turish" -> jim.
-    Lokal rejim faqat AI ishlamaganda ishlaydi; probe muvaffaqiyatli bo'lsa
-    AI'ga avtomatik qaytiladi.
+    Tartib: guard -> niyat -> profil -> LRN -> unknown. AI chaqirilmaydi.
     """
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    if hint:
-        messages.append({"role": "system", "content": hint})
-    messages.extend(history or [])
-    messages.append({"role": "user", "content": scrub_secrets(text)[:4000]})
+    try:
+        from core.local_reply import lrn
 
-    skip_ai = (
-        local_state.mode() == local_state.MODE_LOCAL and not local_state.probe_due()
-    )
-    last_error = ""
-    if not skip_ai:
-        if local_state.mode() == local_state.MODE_LOCAL:
-            local_state.mark_probe()
-        provider = None
-        try:
-            from providers.factory import get_active_provider
-
-            provider = get_active_provider()
-            if hasattr(provider, "set_origin"):
-                provider.set_origin("userbot")
-        except Exception as exc:  # noqa: BLE001 - provider yaratilmasa lokal rejim
-            last_error = _error_reason(exc)
-            logger.warning(
-                "Userbot AI provider yaratilmadi (%s): %s", last_error, str(exc)[:160]
-            )
-        if provider is not None:
-            for attempt in (0, 1):
-                try:
-                    response = _chat_with_timeout(
-                        provider, messages, local_state.ai_timeout()
-                    )
-                    body = (getattr(response, "text", "") or "").strip()
-                    if not body or looks_like_error_reply(body):
-                        raise RuntimeError("bo'sh yoki xato javob")
-                except Exception as exc:  # noqa: BLE001 - keyingi urinish/lokal rejim
-                    last_error = _error_reason(exc)
-                    logger.warning(
-                        "Userbot AI xatosi (%s): %s", last_error, str(exc)[:160]
-                    )
-                    if attempt == 0:
-                        time.sleep(1.0)
-                    continue
-                _note_ai_reply_ok()
-                if local_state.on_ai_success():
-                    _notify(owner, "✅ AI tiklandi. Odatdagi rejimga qaytdim.")
-                # Uslub o'rganish: AI javob bergan xabarlar ham hisobga olinadi.
-                try:
-                    from core.local_reply import lrn
-
-                    lrn.observe(peer_id, text)
-                except Exception:  # noqa: BLE001 - kuzatuv javobga ta'sir qilmasin
-                    pass
-                return body, "ai"
-
-        if local_state.on_ai_failure(last_error):
-            _notify(
-                owner,
-                f"⚠️ AI ishlamayapti (sabab: {last_error}). Lokal rejimga o'tdim.",
-            )
-
-    if not local_state.enabled():
-        return "", ""
+        lrn.observe(peer_id, text)
+    except Exception:  # noqa: BLE001 - kuzatuv javobga ta'sir qilmasin
+        pass
     result = local_engine.get_local_reply(
         text, peer_id=peer_id, owner_id=owner or None
     )
     if result is None:
         return "", ""
-    reason = "circuit_open" if skip_ai else _fallback_category(last_error)
-    logger.info("local_fallback: sabab=%s, kategoriya=%s", reason, result.intent)
     if result.notify:
         _notify(
             owner,
@@ -659,7 +537,7 @@ async def _on_outgoing(event):
 
 
 async def _on_incoming(event):
-    """Kelgan xabarga javob: filtr -> AI -> tabiiy kechikish -> yuborish."""
+    """Kelgan xabarga javob: filtr -> lokal dvigatel -> tabiiy kechikish -> yuborish."""
     client = _state.get("client")
     account_id = _state.get("account_id")
     owner = _state.get("owner")
@@ -762,7 +640,7 @@ async def _on_incoming(event):
                     _generate_reply, text, history, hint, peer_id, owner
                 )
             except Exception:
-                logger.exception("Userbot: AI javobi olinmadi")
+                logger.exception("Userbot: lokal javob olinmadi")
                 reply, source = "", ""
             if reply:
                 reply = chat_state.post_check(reply, greeted)
@@ -770,7 +648,7 @@ async def _on_incoming(event):
                     # Faqat salom/keraksiz savoldan iborat javob qoldi.
                     reply = "Eshitaman sizni."
             if not reply:
-                # AI ham, lokal tizim ham javob bera olmadi: jim qolamiz va
+                # Lokal tizim javob bera olmadi: jim qolamiz va
                 # xabarni "javobsiz" ro'yxatiga yozamiz.
                 store.add_unanswered(account_id, peer_id, text)
                 _report(

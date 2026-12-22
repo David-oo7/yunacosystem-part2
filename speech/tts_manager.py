@@ -1,0 +1,110 @@
+"""TTS menejeri: kutubxona -> kesh -> Windows SAPI.
+
+Bu modul AI/ML ishlatmaydi. O'zbekcha matn uchun Windows'da SAPI ovozi
+bo'lmasa, `VoiceUnavailableError` qaytadi (yashirin model qo'shilmaydi).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from speech import audio_cache, audio_library
+from speech.platform import windows_tts
+
+
+class SpeechError(RuntimeError):
+    """Umumiy ovoz xatosi."""
+
+
+class VoiceUnavailableError(SpeechError):
+    """Bu til/ovoz uchun AI-free ovoz mavjud emas."""
+
+
+def _clean(text: str) -> str:
+    import re
+
+    text = re.sub(r"```.*?```", " ", text or "", flags=re.S)
+    text = re.sub(r"[*_`#>\[\]]+", "", text)
+    text = re.sub(r"https?://\S+", "havola", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _detect_lang(text: str) -> str:
+    try:
+        from core.local_reply.normalize import detect_language
+        return detect_language(text)
+    except Exception:
+        return "uz"
+
+
+def voice_status() -> str:
+    from core.config import config
+
+    voices = windows_tts.available_voices_text()
+    lib = audio_library.stats()
+    cache = audio_cache.stats()
+    return (
+        f"provider=windows-sapi voice={config.tts_voice} "
+        f"installed=[{voices}] library={lib['available']} clips "
+        f"cache={cache['files']} files volume={config.tts_volume}"
+    )
+
+
+def synthesize_to_file(text: str, output_path: str | None = None,
+                       voice: str | None = None) -> str:
+    """Matnni audio faylga aylantiradi va fayl yo'lini qaytaradi."""
+    clean = _clean(text) or "Javob bo'sh."
+    from core.config import config
+
+    # 1) Oldindan yozilgan audio kutubxona (aynan mos matn).
+    clip = audio_library.find(clean)
+    if clip is not None:
+        if output_path:
+            Path(output_path).write_bytes(clip.read_bytes())
+            return output_path
+        return str(clip)
+
+    lang = _detect_lang(clean)
+    requested = (voice if voice is not None else config.tts_voice) or ""
+    info = windows_tts.select_voice(requested, lang)
+    if info is None and lang == "uz" and requested:
+        # Sozlamada yozilgan ovoz o'zbekcha bo'lsa-yu, tizimda bo'lmasa:
+        # boshqa til ovoziga o'tmaymiz - aniq xabar beramiz.
+        raise VoiceUnavailableError(
+            f"O'zbekcha ovoz '{requested}' Windows SAPI'da topilmadi. "
+            "Oldindan yozilgan audio qo'shing (speech/audio_library) yoki "
+            "rus/ingliz matni uchun o'rnatilgan ovozni tanlang. "
+            f"Mavjud ovozlar: {windows_tts.available_voices_text()}"
+        )
+    if info is None:
+        info = windows_tts.select_voice("", lang)
+    if info is None:
+        raise VoiceUnavailableError(
+            "Mos Windows SAPI ovozi topilmadi. "
+            f"Mavjud ovozlar: {windows_tts.available_voices_text()}"
+        )
+
+    # 2) Kesh.
+    cached = audio_cache.get(clean, info["name"], str(config.tts_speed))
+    if cached is not None:
+        if output_path:
+            Path(output_path).write_bytes(cached.read_bytes())
+            return output_path
+        return str(cached)
+
+    # 3) Windows SAPI sintezi.
+    target = output_path or str(
+        Path(audio_cache.cache_dir()) / f"tts_{audio_cache.key_for(clean, info['name'])}.wav"
+    )
+    Path(target).parent.mkdir(parents=True, exist_ok=True)
+    windows_tts.synthesize(
+        clean,
+        target,
+        voice=info["name"],
+        speed=config.tts_speed,
+        volume=config.tts_volume,
+    )
+    try:
+        audio_cache.put(clean, target, info["name"], str(config.tts_speed))
+    except OSError:
+        pass
+    return target

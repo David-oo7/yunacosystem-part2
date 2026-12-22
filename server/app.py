@@ -19,12 +19,10 @@ import json
 import logging
 import os
 import time
-import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from core.config import config
@@ -58,25 +56,6 @@ class ConfirmRequest(BaseModel):
     confirmation_id: str
     approved: bool
     user_id: int | None = None
-
-
-class OpenAIChatRequest(BaseModel):
-    """OpenAI-mos `/v1/chat/completions` so'rovi (Windows mijozlar/userbot)."""
-
-    model: str = "yuna"
-    messages: list[dict] = Field(default_factory=list)
-    temperature: float | None = None
-    stream: bool = False
-    tools: list[dict] | None = None
-    tool_choice: str | dict | None = None
-    user: str | None = None
-
-
-class VisionRequest(BaseModel):
-    """Rasm tahlili so'rovi: data-URL rasm + savol."""
-
-    image: str = Field(..., min_length=32, max_length=12_000_000)
-    prompt: str = Field(default="", max_length=8000)
 
 
 def _extract_token(authorization: str | None, x_api_key: str | None) -> str:
@@ -122,51 +101,6 @@ def _resolve_user(user_id: int | None) -> int:
     if allowed and uid not in allowed:
         raise HTTPException(status_code=403, detail="Ruxsat etilmagan foydalanuvchi")
     return uid
-
-
-def _openai_completion(
-    text: str,
-    tool_calls: list[dict] | None,
-    model: str,
-    completion_id: str,
-    created: int,
-) -> dict:
-    message: dict = {"role": "assistant", "content": text}
-    if tool_calls:
-        message["tool_calls"] = tool_calls
-    return {
-        "id": completion_id,
-        "object": "chat.completion",
-        "created": created,
-        "model": model,
-        "choices": [
-            {
-                "index": 0,
-                "message": message,
-                "finish_reason": "tool_calls" if tool_calls else "stop",
-            }
-        ],
-        "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-    }
-
-
-def _openai_stream(text: str, model: str, completion_id: str, created: int):
-    """Oddiy (bitta bo'lakli) SSE oqim — OpenAI-mos mijozlar uchun."""
-    chunk = {
-        "id": completion_id,
-        "object": "chat.completion.chunk",
-        "created": created,
-        "model": model,
-        "choices": [
-            {
-                "index": 0,
-                "delta": {"role": "assistant", "content": text},
-                "finish_reason": "stop",
-            }
-        ],
-    }
-    yield "data: " + json.dumps(chunk, ensure_ascii=False) + "\n\n"
-    yield "data: [DONE]\n\n"
 
 
 @asynccontextmanager
@@ -260,15 +194,12 @@ def create_app() -> FastAPI:
             "docs": "/docs",
             "health": "/health",
             "chat": "/api/v1/chat",
-            "openai_chat": "/v1/chat/completions",
-            "openai_models": "/v1/models",
             "websocket": "/ws/chat",
         }
 
     @application.get("/health")
     def health(request: Request):
         payload = service.health()
-        payload["provider_guard"] = config.provider_guard_active
         runner = getattr(request.app.state, "bot_runner", None)
         payload["bot"] = runner.status() if runner is not None else {
             "running": False,
@@ -297,77 +228,6 @@ def create_app() -> FastAPI:
             service.chat, user_id, payload.text, payload.origin
         )
         return ChatResponse(**result)
-
-    # --- OpenAI-mos ko'prik: Windows mijoz + userbot provayderi ----
-    @application.get("/v1/models")
-    def openai_models():
-        return {
-            "object": "list",
-            "data": [
-                {
-                    "id": "yuna",
-                    "object": "model",
-                    "created": 0,
-                    "owned_by": "yuna",
-                }
-            ],
-        }
-
-    @application.post(
-        "/v1/chat/completions",
-        dependencies=[Depends(require_api_key)],
-    )
-    async def openai_chat(
-        payload: OpenAIChatRequest,
-        x_yuna_origin: str = Header(default="", alias="X-Yuna-Origin"),
-    ):
-        user_id = _resolve_user(None)
-        origin = (x_yuna_origin or "api").strip().lower()[:32] or "api"
-        try:
-            result = await asyncio.to_thread(
-                service.openai_chat,
-                payload.messages,
-                user_id,
-                payload.tools,
-                payload.model or "yuna",
-                origin,
-            )
-        except service.LLMUnavailableError as exc:
-            logger.warning("AI javob bera olmadi (503): %s", str(exc)[:200])
-            raise HTTPException(
-                status_code=503, detail="AI xizmati vaqtincha ishlamayapti"
-            ) from exc
-        completion_id = "chatcmpl-" + uuid.uuid4().hex
-        created = int(time.time())
-        model = result.get("model") or payload.model or "yuna"
-        text = result.get("text") or ""
-        tool_calls = result.get("tool_calls") or []
-
-        if payload.stream:
-            return StreamingResponse(
-                _openai_stream(text, model, completion_id, created),
-                media_type="text/event-stream",
-            )
-        return _openai_completion(text, tool_calls, model, completion_id, created)
-
-    @application.post(
-        "/api/v1/vision",
-        dependencies=[Depends(require_api_key)],
-    )
-    async def vision_describe(payload: VisionRequest):
-        """Rasmni backend'dagi vision model bilan tahlil qiladi.
-
-        Windows mijozlari rasmni shu yo'l orqali yuboradi; backenda
-        rasm ko'riladi, mijozda vision API kaliti kerak bo'lmaydi.
-        """
-        try:
-            text = await asyncio.to_thread(
-                service.describe_image, payload.image, payload.prompt
-            )
-        except Exception as exc:  # noqa: BLE001 - mijozga umumiy xabar
-            logger.warning("Rasm tahlili bajarilmadi: %s", str(exc)[:200])
-            raise HTTPException(status_code=502, detail="Rasm tahlil qilinmadi") from exc
-        return {"text": text, "source": "vision"}
 
     @application.post(
         "/api/v1/confirm",

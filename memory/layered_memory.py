@@ -628,41 +628,15 @@ def build_memory_context(
 
 
 # ---------------------------------------------------------------------------
-# Kunlik xotirani oylik xotiraga umumlashtirish (AI + Idempotency + Cleanup)
+# Kunlik xotirani oylik xotiraga umumlashtirish (deterministik + Idempotency + Cleanup)
 # ---------------------------------------------------------------------------
 
 
-def _default_llm_summarizer(existing_summary: str, daily_content: str, year: int, month: int, memory_date: str) -> str:
-    """Mavjud oylik mazmun + kunlik xotirani AI yordamida birlashtiradi."""
-    from providers.factory import get_provider
-
-    m_name = _UZ_MONTHS.get(month, str(month))
-    prompt = (
-        f"Sana: {memory_date} ({year}-yil {m_name}).\n"
-        f"Mavjud oylik xotira:\n{existing_summary or '(hali mavjud emas)'}\n\n"
-        f"Yangi kunlik xotira:\n{daily_content}\n\n"
-        "Vazifa:\n"
-        f"- '{year}-yil {m_name}: ...' shaklida yagona, ixcham va mazmunli oylik xulosa yoz.\n"
-        "- Oldingi kunlardagi muhim ma'lumotlar, sanalar va qarorlarni YO'QOTMA.\n"
-        "- Bir xil fikrlarni takrorlama.\n"
-        "- Keraksiz mayda gaplarni olib tashla.\n"
-        "- Faqat o'zbek tilida, 2–6 gapdan oshmasin."
-    )
-    provider = get_provider()
-    resp = provider.chat(
-        [
-            {
-                "role": "system",
-                "content": "Sen YUNA xotira umumlashtiruvchisisiz. Aniq, ixcham va faktlarga tayangan xulosa yoz.",
-            },
-            {"role": "user", "content": prompt},
-        ],
-        tools=None,
-    )
-    text = (resp.text or "").strip()
-    if not text:
-        raise RuntimeError("AI bo'sh xulosa qaytardi")
-    return text
+def _default_llm_summarizer(
+    existing_summary: str, daily_content: str, year: int, month: int, memory_date: str
+) -> str:
+    """AI-free: mavjud oylik mazmun + kunlik xotirani deterministik birlashtiradi."""
+    return _deterministic_merge_summary(existing_summary, daily_content, year, month)
 
 
 def _deterministic_merge_summary(
@@ -749,7 +723,7 @@ def summarize_daily_to_monthly(
             )
         return {"status": "empty_skipped", "user_id": int(user_id), "memory_date": m_date}
 
-    # 2) AI orqali (yoki berilgan llm_fn orqali) umumlashtirish
+    # 2) Deterministik birlashtirish (yoki test uchun berilgan llm_fn)
     try:
         summarizer = llm_fn or _default_llm_summarizer
         new_summary = summarizer(existing_summary, daily_content, year, month, m_date)

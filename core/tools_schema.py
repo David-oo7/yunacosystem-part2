@@ -197,8 +197,7 @@ TOOLS_SCHEMA = [
             "name": "take_and_send_screenshot",
             "description": (
                 "Ekrandan skrinshot oladi va uni tahlil qilmasdan to'g'ridan-to'g'ri "
-                "rasm sifatida Doston'ga Telegram orqali yuboradi. Agar Doston skrinshotni "
-                "'tahlil qil' yoki 'nima ko'rinyapti' desa, analyze_screenshot ishlatilsin."
+                "rasm sifatida Doston'ga Telegram orqali yuboradi."
             ),
             "parameters": {"type": "object", "properties": {}},
         },
@@ -280,62 +279,6 @@ TOOLS_SCHEMA = [
                 "Doston'ga Telegram orqali yuboradi (tahlil qilmasdan)."
             ),
             "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "analyze_camera",
-            "description": (
-                "Laptop kamerasidan kadr oladi va unda nima ko'rinayotganini tahlil qilib "
-                "tushuntiradi. Doston 'kamerada nima bor', 'atrofda kim bor' kabi so'rasa ishlat."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {"prompt": {"type": "string"}},
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "manage_voice_lock",
-            "description": (
-                "Ekranni ovoz bilan ochish (voiceprint) qulfini boshqaradi: "
-                "holatini ko'radi, yoqadi/o'chiradi, o'xshashlik bo'sagasini "
-                "(0.60-0.85) o'zgartiradi yoki ovoz namunalari o'chiradi. "
-                "Doston 'ovoz qulfimni tekshir', 'ovoz bilan ochishni o'chir', "
-                "'bo'sagani 0.75 qilib qo'y' desa ishlat. Ovozga YOZILISH "
-                "(enroll) va mavjud ro'yxatga QO'SHIMCHA namuna (add_samples) "
-                "bu tool orqali QILINMAYDI - faqat mahalliy: kampanion menyusi "
-                "yoki --enroll-voice buyrug'i."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "action": {
-                        "type": "string",
-                        "enum": ["status", "enable", "disable",
-                                 "set_threshold", "remove", "enroll",
-                                 "add_samples"],
-                    },
-                    "threshold": {
-                        "type": "number",
-                        "description": "set_threshold uchun 0.60-0.85 oraliq son",
-                    },
-                },
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "analyze_screenshot",
-            "description": "Laptop ekranidan skrinshot oladi va uning mazmunini tahlil qilib tushuntiradi.",
-            "parameters": {
-                "type": "object",
-                "properties": {"prompt": {"type": "string"}},
-            },
         },
     },
     # ===================== TIZIM MONITORING VA QUVVAT =====================
