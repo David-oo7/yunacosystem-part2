@@ -44,12 +44,13 @@ class AndroidRemovalTests(unittest.TestCase):
     def test_no_android_zip(self):
         self.assertFalse((ROOT / "Yuna_loyiha_AI_uchun.zip").exists())
 
-    def test_gitignore_has_android_entries(self):
+    def test_gitignore_has_runtime_entries(self):
         gitignore = ROOT / ".gitignore"
         if gitignore.exists():
             text = gitignore.read_text(encoding="utf-8").lower()
-            self.assertIn("yuna_loyiha_ai_uchun.zip", text.lower())
+            self.assertIn("yuna_ai_android_free.zip", text)
             self.assertIn("memory/intelligence_context.json", text)
+            self.assertIn("memory/audio_cache/", text)
 
 
 if __name__ == "__main__":
