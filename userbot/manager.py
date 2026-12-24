@@ -588,7 +588,23 @@ async def _on_incoming(event):
         and now < float(state.get("state_until") or 0)
     )
 
-    if awaiting:
+    # Calendar savoli xabar-kutish holatidan ham ustun turadi. Aks holda
+    # oldingi "Dostonga xabar" holati "Ertaga vaqting bormi?" savolini
+    # oddiy xabar sifatida egasiga yuborib qo'yadi.
+    calendar_reply = ""
+    try:
+        from userbot.google_calendar import (
+            asks_about_tomorrow_availability,
+            availability_reply,
+        )
+        if asks_about_tomorrow_availability(text):
+            calendar_reply = await asyncio.to_thread(availability_reply) or ""
+    except Exception:
+        logger.exception("Google Calendar javobini tayyorlab bo'lmadi")
+
+    if calendar_reply:
+        reply, source = calendar_reply, "google_calendar"
+    elif awaiting:
         # Xabar kutish holati: har qanday xabar egasiga yetkaziladi.
         forwarded = int(state.get("forwarded") or 0) + 1
         _notify(owner, chat_state.forward_text(sender_label, text))
@@ -603,21 +619,8 @@ async def _on_incoming(event):
             store.update_chat_state(account_id, peer_id, forwarded=forwarded)
         source = "state"
     else:
-        calendar_reply = ""
-        try:
-            from userbot.google_calendar import (
-                asks_about_tomorrow_availability,
-                availability_reply,
-            )
-            if asks_about_tomorrow_availability(text):
-                calendar_reply = await asyncio.to_thread(availability_reply) or ""
-        except Exception:
-            logger.exception("Google Calendar javobini tayyorlab bo'lmadi")
-
         intent = chat_state.detect_owner_intent(text)
-        if calendar_reply:
-            reply, source = calendar_reply, "google_calendar"
-        elif intent:
+        if intent:
             # "Dostonga xabarim bor": darhol ogohlantirish + kutish holati.
             alert_sent = False
             last_alert = float(state.get("last_alert_at") or 0)
