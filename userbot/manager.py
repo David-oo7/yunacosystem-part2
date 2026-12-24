@@ -468,6 +468,30 @@ def _generate_reply(
     return result.text, result.kind
 
 
+def _generate_ai_reply(text: str, history: list[dict] | None = None,
+                       owner: int = 0) -> tuple[str, str]:
+    """Backenddagi OpenRouter free modelidan faqat userbot uchun javob oladi."""
+    import httpx
+
+    backend = config.yuna_backend_url
+    headers = {}
+    if config.backend_api_key:
+        headers["X-API-Key"] = config.backend_api_key
+    response = httpx.post(
+        f"{backend}/api/v1/chat",
+        headers=headers,
+        json={"text": text, "user_id": owner or config.owner_id, "origin": "userbot"},
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    data = response.json()
+    answer = str(data.get("text") or "").strip()
+    source = str(data.get("source") or "")
+    if not answer or source != "openrouter_free":
+        return "", ""
+    return answer, "ai"
+
+
 def _sender_label(sender, peer_id: int) -> str:
     """Hisobot uchun: ism (@username), bo'lmasa chat ID."""
     name = " ".join(
@@ -653,11 +677,21 @@ async def _on_incoming(event):
             hint = chat_state.style_hint(greeted)
             try:
                 reply, source = await asyncio.to_thread(
-                    _generate_reply, text, history, hint, peer_id, owner
+                    _generate_ai_reply, text, history, owner
                 )
+                if not reply:
+                    reply, source = await asyncio.to_thread(
+                        _generate_reply, text, history, hint, peer_id, owner
+                    )
             except Exception:
-                logger.exception("Userbot: lokal javob olinmadi")
-                reply, source = "", ""
+                logger.warning("Userbot AI ishlamadi, lokal javobga o'tildi")
+                try:
+                    reply, source = await asyncio.to_thread(
+                        _generate_reply, text, history, hint, peer_id, owner
+                    )
+                except Exception:
+                    logger.exception("Userbot: lokal javob olinmadi")
+                    reply, source = "", ""
             if reply:
                 reply = chat_state.post_check(reply, greeted)
                 if not reply:

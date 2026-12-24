@@ -8,8 +8,11 @@ LLM, vision va Whisper chaqiruvlari yo'q.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from pathlib import Path
+
+import httpx
 
 from core.config import config
 
@@ -20,6 +23,59 @@ _STARTED_AT = time.time()
 
 class LLMUnavailableError(RuntimeError):
     """Eski interfeys uchun saqlangan xato (LLM endi ishlatilmaydi)."""
+
+
+def _userbot_openrouter_chat(user_id: int, text: str) -> dict:
+    """Userbot uchun alohida OpenRouter oqimi.
+
+    Bu yo'l faqat ``origin=userbot`` bo'lganda ishlaydi. Model majburan bepul
+    routerga cheklanadi; kalit backend muhitida qoladi va userbotga berilmaydi.
+    """
+    api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    if not api_key:
+        return {"text": "", "user_id": user_id, "source": "ai_unavailable"}
+
+    model = os.getenv("OPENROUTER_USERBOT_MODEL", "openrouter/free").strip()
+    if model != "openrouter/free" and not model.endswith(":free"):
+        logger.warning("Userbot OpenRouter modeli bepul emas: %s", model)
+        return {"text": "", "user_id": user_id, "source": "ai_unavailable"}
+
+    from userbot.rules import USERBOT_RULES
+
+    prompt = (
+        USERBOT_RULES
+        + "\n\n## Joriy xabar\n"
+        + text
+        + "\n\nFaqat yuboriladigan qisqa javobni qaytar."
+    )
+    try:
+        response = httpx.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://yuna-backend-suc3.onrender.com",
+                "X-Title": "Yuna userbot",
+            },
+            json={
+                "model": model,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.7,
+                "max_tokens": 220,
+            },
+            timeout=25.0,
+        )
+        response.raise_for_status()
+        data = response.json()
+        answer = str(
+            (((data.get("choices") or [{}])[0].get("message") or {}).get("content"))
+            or ""
+        ).strip()
+        if answer:
+            return {"text": answer, "user_id": user_id, "source": "openrouter_free"}
+    except Exception:  # noqa: BLE001 - userbot lokal zaxiraga o'tadi
+        logger.exception("Userbot OpenRouter javobi olinmadi")
+    return {"text": "", "user_id": user_id, "source": "ai_unavailable"}
 
 
 def _basename_files(files: list[str]) -> list[str]:
@@ -48,6 +104,8 @@ def chat(user_id: int, text: str, origin: str = "api") -> dict:
             "needs_confirmation": None,
             "files": [],
         }
+    if origin.strip().lower() == "userbot":
+        return _userbot_openrouter_chat(user_id, text)
     if config.cloud_mode and not config.agent_bridge:
         return _cloud_chat(user_id, text, origin)
 
