@@ -27,7 +27,15 @@ def _timezone() -> ZoneInfo:
 
 
 def _token_path() -> Path:
-    return Path(os.getenv("GOOGLE_CALENDAR_TOKEN_PATH", str(BASE_DIR / "data" / "google_calendar_token.json")))
+    configured = os.getenv("GOOGLE_CALENDAR_TOKEN_PATH", "").strip()
+    if configured:
+        return Path(configured)
+    # Render Secret Files are mounted under /etc/secrets. This fallback keeps
+    # the token out of environment-variable text while working in the cloud.
+    render_path = Path("/etc/secrets/google_calendar_token.json")
+    if render_path.exists():
+        return render_path
+    return BASE_DIR / "data" / "google_calendar_token.json"
 
 
 def _credentials_path() -> Path:
