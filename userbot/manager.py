@@ -603,8 +603,21 @@ async def _on_incoming(event):
             store.update_chat_state(account_id, peer_id, forwarded=forwarded)
         source = "state"
     else:
+        calendar_reply = ""
+        try:
+            from userbot.google_calendar import (
+                asks_about_tomorrow_availability,
+                availability_reply,
+            )
+            if asks_about_tomorrow_availability(text):
+                calendar_reply = await asyncio.to_thread(availability_reply) or ""
+        except Exception:
+            logger.exception("Google Calendar javobini tayyorlab bo'lmadi")
+
         intent = chat_state.detect_owner_intent(text)
-        if intent:
+        if calendar_reply:
+            reply, source = calendar_reply, "google_calendar"
+        elif intent:
             # "Dostonga xabarim bor": darhol ogohlantirish + kutish holati.
             alert_sent = False
             last_alert = float(state.get("last_alert_at") or 0)
