@@ -58,7 +58,13 @@ async def _wait_before_reply(account_id: int, peer_id: int, token: int) -> bool:
 
     False -> egasi shu chatda yozdi yoki yangi xabar keldi; javob berilmaydi.
     """
-    delay = reply_delay_seconds()
+    settings = store.get_settings(account_id)
+    try:
+        delay = max(
+            0.0, float(settings.get("reply_delay_seconds", reply_delay_seconds()))
+        )
+    except (TypeError, ValueError):
+        delay = reply_delay_seconds()
     if delay > 0:
         await asyncio.sleep(delay)
     if _pending_tokens.get(peer_id) != token:
@@ -786,7 +792,8 @@ def status_text(owner: int) -> str:
         f"Holat: {public.get('status', '-')} | oxirgi faollik: {public.get('last_seen_at') or '-'}\n"
         f"Javoblar: {'ON ✅' if settings['replies_enabled'] else 'OFF ⛔'}\n"
         f"Faqat private: {'ON' if settings['only_private_chats'] else 'OFF'}\n"
-        f"Pauza (men yozgandan keyin): {settings['pause_minutes_after_my_reply']} daq."
+        f"Pauza (men yozgandan keyin): {settings['pause_minutes_after_my_reply']} daq.\n"
+        f"Javob kechikishi (kontakt yozgandan keyin): {settings['reply_delay_seconds']} soniya"
     )
 
 

@@ -24,6 +24,7 @@ STATE_KEY = "userbot_state"
 STATE_TS_KEY = "userbot_state_at"
 STATE_TTL = 300  # 5 daqiqa - shundan keyin oqim avtomatik bekor (3.6)
 PAUSE_CHOICES = (5, 15, 30, 60)
+REPLY_DELAY_CHOICES = (0, 5, 15, 30, 60, 180, 300)
 
 
 def _owner(user_id: int) -> bool:
@@ -73,6 +74,12 @@ def _menu_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(
                 f"⏸ Pauza: {settings['pause_minutes_after_my_reply']} daq",
                 callback_data="ub_pause",
+            ),
+        ])
+        rows.append([
+            InlineKeyboardButton(
+                f"⏱ Javob: {settings['reply_delay_seconds']} soniya",
+                callback_data="ub_reply_delay",
             ),
         ])
     rows.append([InlineKeyboardButton("🩺 Server holati", callback_data="ub_servers")])
@@ -447,6 +454,17 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             index = 1
         nxt = PAUSE_CHOICES[(index + 1) % len(PAUSE_CHOICES)]
         store.update_settings(account_id, pause_minutes_after_my_reply=nxt)
+        await _show_menu(update, context, query)
+        return
+
+    if data == "ub_reply_delay":
+        current = int(settings.get("reply_delay_seconds", 180))
+        try:
+            index = REPLY_DELAY_CHOICES.index(current)
+        except ValueError:
+            index = REPLY_DELAY_CHOICES.index(180)
+        nxt = REPLY_DELAY_CHOICES[(index + 1) % len(REPLY_DELAY_CHOICES)]
+        store.update_settings(account_id, reply_delay_seconds=nxt)
         await _show_menu(update, context, query)
         return
 

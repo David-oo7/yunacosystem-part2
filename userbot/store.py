@@ -32,6 +32,7 @@ DEFAULT_SETTINGS = {
     "replies_enabled": 1,
     "only_private_chats": 1,
     "pause_minutes_after_my_reply": 15,
+    "reply_delay_seconds": 180,
 }
 
 
@@ -50,6 +51,21 @@ def _connect():
 
 @contextmanager
 def _db():
+    from memory import pg_compat
+
+    if pg_compat.is_postgres():
+        conn = pg_compat.connect()
+        try:
+            _ensure_tables_pg(conn)
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return
+
     conn = _connect()
     try:
         _ensure_tables(conn)
@@ -60,6 +76,77 @@ def _db():
         raise
     finally:
         conn.close()
+
+
+def _ensure_tables_pg(conn):
+    """Supabase PostgreSQL sxemasi. Sessiya/telefon shifrlangan holda qoladi."""
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_accounts (
+            id BIGSERIAL PRIMARY KEY,
+            owner_tg_id BIGINT NOT NULL UNIQUE,
+            phone_enc TEXT NOT NULL,
+            session_enc TEXT NOT NULL,
+            username TEXT,
+            status TEXT NOT NULL DEFAULT 'connected',
+            connected_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            last_seen_at TEXT
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_settings (
+            account_id BIGINT PRIMARY KEY,
+            replies_enabled INTEGER NOT NULL DEFAULT 1,
+            only_private_chats INTEGER NOT NULL DEFAULT 1,
+            pause_minutes_after_my_reply INTEGER NOT NULL DEFAULT 15,
+            reply_delay_seconds INTEGER NOT NULL DEFAULT 180
+        )"""
+    )
+    conn.execute(
+        "ALTER TABLE userbot_settings ADD COLUMN IF NOT EXISTS reply_delay_seconds INTEGER NOT NULL DEFAULT 180"
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_chat_rules (
+            account_id BIGINT NOT NULL,
+            peer_id BIGINT NOT NULL,
+            mode TEXT NOT NULL,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(account_id, peer_id)
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_chat_state (
+            account_id BIGINT NOT NULL,
+            peer_id BIGINT NOT NULL,
+            paused_until DOUBLE PRECISION NOT NULL DEFAULT 0,
+            intro_sent INTEGER NOT NULL DEFAULT 0,
+            last_reply_at DOUBLE PRECISION NOT NULL DEFAULT 0,
+            UNIQUE(account_id, peer_id)
+        )"""
+    )
+    for name, definition in CHAT_STATE_COLUMNS.items():
+        pg_def = definition.replace("REAL", "DOUBLE PRECISION")
+        conn.execute(
+            f"ALTER TABLE userbot_chat_state ADD COLUMN IF NOT EXISTS {name} {pg_def}"
+        )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_chat_history (
+            id BIGSERIAL PRIMARY KEY,
+            account_id BIGINT NOT NULL,
+            peer_id BIGINT NOT NULL,
+            role TEXT NOT NULL,
+            text TEXT NOT NULL,
+            created_at DOUBLE PRECISION NOT NULL
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS userbot_unanswered (
+            id BIGSERIAL PRIMARY KEY,
+            account_id BIGINT NOT NULL,
+            peer_id BIGINT NOT NULL,
+            text TEXT NOT NULL,
+            created_at DOUBLE PRECISION NOT NULL
+        )"""
+    )
 
 
 def _ensure_tables(conn: sqlite3.Connection):
@@ -80,7 +167,8 @@ def _ensure_tables(conn: sqlite3.Connection):
             account_id INTEGER PRIMARY KEY,
             replies_enabled INTEGER NOT NULL DEFAULT 1,
             only_private_chats INTEGER NOT NULL DEFAULT 1,
-            pause_minutes_after_my_reply INTEGER NOT NULL DEFAULT 15
+            pause_minutes_after_my_reply INTEGER NOT NULL DEFAULT 15,
+            reply_delay_seconds INTEGER NOT NULL DEFAULT 180
         )"""
     )
     conn.execute(
@@ -122,6 +210,12 @@ def _ensure_tables(conn: sqlite3.Connection):
         )"""
     )
     _migrate_chat_state(conn)
+    try:
+        conn.execute(
+            "ALTER TABLE userbot_settings ADD COLUMN reply_delay_seconds INTEGER NOT NULL DEFAULT 180"
+        )
+    except sqlite3.OperationalError:
+        pass
 
 
 # Suhbat holati uchun qo'shimcha ustunlar (eski bazada ham qo'shiladi).
@@ -304,10 +398,10 @@ def import_snapshot(owner_tg_id: int, data: dict) -> bool:
 
         settings = (data or {}).get("settings") or {}
         conn.execute(
-            """INSERT OR IGNORE INTO userbot_settings
+            """INSERT INTO userbot_settings
                    (account_id, replies_enabled, only_private_chats,
-                    pause_minutes_after_my_reply)
-               VALUES (?, ?, ?, ?)""",
+                    pause_minutes_after_my_reply, reply_delay_seconds)
+               VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""",
             (
                 account_id,
                 int(settings.get("replies_enabled", DEFAULT_SETTINGS["replies_enabled"])),
@@ -316,14 +410,19 @@ def import_snapshot(owner_tg_id: int, data: dict) -> bool:
                     "pause_minutes_after_my_reply",
                     DEFAULT_SETTINGS["pause_minutes_after_my_reply"],
                 )),
+                int(settings.get(
+                    "reply_delay_seconds", DEFAULT_SETTINGS["reply_delay_seconds"]
+                )),
             ),
         )
 
         for rule in (data or {}).get("rules") or []:
             try:
                 conn.execute(
-                    "INSERT OR REPLACE INTO userbot_chat_rules "
-                    "(account_id, peer_id, mode, updated_at) VALUES (?, ?, ?, ?)",
+                    """INSERT INTO userbot_chat_rules
+                           (account_id, peer_id, mode, updated_at) VALUES (?, ?, ?, ?)
+                       ON CONFLICT(account_id, peer_id) DO UPDATE SET
+                           mode = excluded.mode, updated_at = excluded.updated_at""",
                     (
                         account_id,
                         int(rule.get("peer_id")),
@@ -337,10 +436,19 @@ def import_snapshot(owner_tg_id: int, data: dict) -> bool:
         for state in (data or {}).get("chat_state") or []:
             try:
                 conn.execute(
-                    """INSERT OR REPLACE INTO userbot_chat_state
+                    """INSERT INTO userbot_chat_state
                            (account_id, peer_id, paused_until, intro_sent, last_reply_at,
                             state, state_until, last_greeting_at, last_alert_at, forwarded)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(account_id, peer_id) DO UPDATE SET
+                           paused_until = excluded.paused_until,
+                           intro_sent = excluded.intro_sent,
+                           last_reply_at = excluded.last_reply_at,
+                           state = excluded.state,
+                           state_until = excluded.state_until,
+                           last_greeting_at = excluded.last_greeting_at,
+                           last_alert_at = excluded.last_alert_at,
+                           forwarded = excluded.forwarded""",
                     (
                         account_id,
                         int(state.get("peer_id")),
@@ -382,15 +490,16 @@ def save_account(owner_tg_id: int, phone: str, session_string: str,
         ).fetchone()
         account_id = int(row["id"])
         conn.execute(
-            """INSERT OR IGNORE INTO userbot_settings
+            """INSERT INTO userbot_settings
                    (account_id, replies_enabled, only_private_chats,
-                    pause_minutes_after_my_reply)
-               VALUES (?, ?, ?, ?)""",
+                    pause_minutes_after_my_reply, reply_delay_seconds)
+               VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""",
             (
                 account_id,
                 DEFAULT_SETTINGS["replies_enabled"],
                 DEFAULT_SETTINGS["only_private_chats"],
                 DEFAULT_SETTINGS["pause_minutes_after_my_reply"],
+                DEFAULT_SETTINGS["reply_delay_seconds"],
             ),
         )
     _remote_schedule(owner_tg_id)
@@ -462,7 +571,7 @@ def touch(owner_tg_id: int):
 def get_settings(account_id: int) -> dict:
     with _db() as conn:
         conn.execute(
-            "INSERT OR IGNORE INTO userbot_settings (account_id) VALUES (?)",
+            "INSERT INTO userbot_settings (account_id) VALUES (?) ON CONFLICT DO NOTHING",
             (int(account_id),),
         )
         row = conn.execute(
@@ -475,7 +584,10 @@ def get_settings(account_id: int) -> dict:
 
 
 def update_settings(account_id: int, **values) -> dict:
-    allowed = {"replies_enabled", "only_private_chats", "pause_minutes_after_my_reply"}
+    allowed = {
+        "replies_enabled", "only_private_chats", "pause_minutes_after_my_reply",
+        "reply_delay_seconds",
+    }
     updates = {k: v for k, v in values.items() if k in allowed}
     if updates:
         for key in ("replies_enabled", "only_private_chats"):
@@ -484,7 +596,7 @@ def update_settings(account_id: int, **values) -> dict:
         assignment = ", ".join(f"{k} = ?" for k in updates)
         with _db() as conn:
             conn.execute(
-                "INSERT OR IGNORE INTO userbot_settings (account_id) VALUES (?)",
+                "INSERT INTO userbot_settings (account_id) VALUES (?) ON CONFLICT DO NOTHING",
                 (int(account_id),),
             )
             conn.execute(
@@ -532,7 +644,8 @@ def list_rules(account_id: int) -> dict[int, str]:
 def get_chat_state(account_id: int, peer_id: int) -> dict:
     with _db() as conn:
         conn.execute(
-            "INSERT OR IGNORE INTO userbot_chat_state (account_id, peer_id) VALUES (?, ?)",
+            "INSERT INTO userbot_chat_state (account_id, peer_id) VALUES (?, ?) "
+            "ON CONFLICT DO NOTHING",
             (int(account_id), int(peer_id)),
         )
         row = conn.execute(
@@ -574,7 +687,8 @@ def update_chat_state(account_id: int, peer_id: int, **values):
     assignment = ", ".join(f"{key} = ?" for key in updates)
     with _db() as conn:
         conn.execute(
-            "INSERT OR IGNORE INTO userbot_chat_state (account_id, peer_id) VALUES (?, ?)",
+            "INSERT INTO userbot_chat_state (account_id, peer_id) VALUES (?, ?) "
+            "ON CONFLICT DO NOTHING",
             (int(account_id), int(peer_id)),
         )
         conn.execute(
