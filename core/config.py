@@ -28,7 +28,7 @@ class Config:
         }
 
         # ---- Rol ----
-        # role: 'hub' (shu kompyuterda Telegram + LLM + mahalliy tool'lar),
+        # role: 'hub' (shu kompyuterda Telegram + deterministik yadro + mahalliy tool'lar),
         #       'server' (bitta backend: REST/WS API + Telegram bot).
         _role = os.getenv("AELIRA_ROLE", "hub").strip().lower()
         self.role = _role if _role in ("hub", "server") else "hub"
@@ -118,13 +118,13 @@ class Config:
 
     @property
     def userbot_local_fallback(self) -> bool:
-        """AI ishlamay qolganda lokal (qoidalar) javoblarga o'tilsinmi."""
+        """Lokal (qoidalar) javoblar yoqilganmi."""
         value = os.getenv("USERBOT_LOCAL_FALLBACK", "1").strip().lower()
         return value not in ("0", "false", "no", "off")
 
     @property
     def local_fallback_after_fails(self) -> int:
-        """Necha ketma-ket AI xatosidan keyin lokal rejim yoqiladi."""
+        """Moslik uchun saqlangan chegaraviy qiymat (AI yo'q)."""
         try:
             return max(1, int(os.getenv("LOCAL_FALLBACK_AFTER_FAILS", "3")))
         except (TypeError, ValueError):
@@ -132,7 +132,7 @@ class Config:
 
     @property
     def local_fallback_probe_seconds(self) -> int:
-        """Lokal rejimda AI'ni qayta tekshirish oralig'i."""
+        """Moslik uchun saqlangan interval (AI yo'q)."""
         try:
             return max(10, int(os.getenv("LOCAL_FALLBACK_PROBE_SECONDS", "60")))
         except (TypeError, ValueError):
@@ -140,7 +140,7 @@ class Config:
 
     @property
     def local_ai_timeout_seconds(self) -> float:
-        """Bitta AI javobi uchun kutish limiti."""
+        """Moslik uchun saqlangan timeout qiymati (AI yo'q)."""
         try:
             return float(max(5, int(os.getenv("LOCAL_AI_TIMEOUT_SECONDS", "20"))))
         except (TypeError, ValueError):
@@ -174,7 +174,7 @@ class Config:
 
     @property
     def tool_result_limit(self) -> int:
-        """Tool natija maksimal belgisi (LLM kontekstiga yuboriladi)."""
+        """Tool natija maksimal belgisi (javobga yuboriladi)."""
         return int(self._data.get("tool_result_limit", 6000))
 
     @property
@@ -252,7 +252,7 @@ class Config:
 
     @property
     def memory_context_limit(self) -> int:
-        """Har bir LLM so'roviga qo'shiladigan tegishli uzoq xotiralar soni."""
+        """Kontekstga qo'shiladigan tegishli uzoq xotiralar soni."""
         return max(1, min(int(self._data.get("memory_context_limit", 5)), 5))
 
     @property
@@ -288,7 +288,7 @@ class Config:
 
     @property
     def local_engine_enabled(self) -> bool:
-        """LLM'dan oldin lokal intent/action qatlami ishlatilsinmi?"""
+        """Lokal intent/action qatlami ishlatilsinmi?"""
         value = self._data.get("local_engine_enabled", True)
         if isinstance(value, str):
             return value.strip().lower() not in ("0", "false", "no", "off", "")
@@ -296,7 +296,7 @@ class Config:
 
     @property
     def local_cache_enabled(self) -> bool:
-        """Cloud LLM javoblarini lokal semantik keshda saqlash ishlatilsinmi?"""
+        """Lokal semantik kesh ishlatilsinmi?"""
         value = self._data.get("local_cache_enabled", True)
         if isinstance(value, str):
             return value.strip().lower() not in ("0", "false", "no", "off", "")
@@ -328,6 +328,11 @@ class Config:
     def backend_api_key(self) -> str:
         """API kaliti. Bo'sh bo'lsa API ochiq (faqat lokal ishlatish uchun)."""
         return os.getenv("BACKEND_API_KEY", "").strip()
+
+    @property
+    def phone_unlock_secret(self) -> str:
+        """Render va Windows orasidagi telefon unlock relay siri."""
+        return os.getenv("PHONE_UNLOCK_SECRET", "").strip()
 
     @property
     def backend_default_user_id(self) -> int:
@@ -459,26 +464,6 @@ class Config:
             self._data.get("music_dir", "music") or "music"
         ).strip()
         path = Path(os.path.expanduser(raw or "music"))
-        if not path.is_absolute():
-            path = BASE_DIR / path
-        return str(path)
-
-    @property
-    def music_cookie_browser(self) -> str:
-        """YouTube 'bot emassiz?' tekshiruvini yengish uchun brauzer nomi
-        ('chrome', 'edge', 'firefox'). Bo'sh bo'lsa ishlatilmaydi."""
-        load_dotenv(BASE_DIR / ".env", override=True)
-        return os.getenv("MUSIC_COOKIE_BROWSER", "").strip().lower()
-
-    @property
-    def music_cookies_file(self) -> str:
-        """Netscape formatidagi cookies.txt yo'li (MUSIC_COOKIES_FILE).
-        Brauzer cookie'si o'qib bo'lmagan holatda alternativa."""
-        load_dotenv(BASE_DIR / ".env", override=True)
-        raw = os.getenv("MUSIC_COOKIES_FILE", "").strip()
-        if not raw:
-            return ""
-        path = Path(os.path.expanduser(raw))
         if not path.is_absolute():
             path = BASE_DIR / path
         return str(path)

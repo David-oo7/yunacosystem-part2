@@ -14,6 +14,7 @@ Ishga tushirish:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
@@ -36,6 +37,10 @@ setup_logging()
 
 logger = logging.getLogger(__name__)
 
+# Bir martalik telefon so'rovlari. Render free service bitta aktiv instance bilan
+# ishlayotgani uchun lokal xotira yetarli; kodlar 10 daqiqadan keyin o'chiriladi.
+_PHONE_RELAY: dict[str, dict[str, object]] = {}
+
 
 class ChatRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=8000)
@@ -56,6 +61,28 @@ class ConfirmRequest(BaseModel):
     confirmation_id: str
     approved: bool
     user_id: int | None = None
+
+
+class InfoQueryRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=500)
+    requester_id: int | None = None
+
+
+class PhoneRelayRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+    signature: str = Field(..., min_length=64, max_length=64)
+
+
+def _phone_signature(code: str) -> str:
+    secret = config.phone_unlock_secret
+    return hmac.new(secret.encode("utf-8"), code.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _prune_phone_relay(now: float | None = None) -> None:
+    current = time.time() if now is None else now
+    for code, item in list(_PHONE_RELAY.items()):
+        if float(item.get("expires", 0)) <= current:
+            _PHONE_RELAY.pop(code, None)
 
 
 def _extract_token(authorization: str | None, x_api_key: str | None) -> str:
@@ -119,6 +146,13 @@ async def lifespan(app: FastAPI):
         layered_memory.ensure_schema()
     except Exception:
         logger.exception("Ma'lumotlar bazasini tayyorlab bo'lmadi")
+
+    try:
+        from core import backup
+
+        backup.start_daily_backup_thread()
+    except Exception:  # noqa: BLE001 - zaxira xatosi xizmatni to'xtatmasin
+        logger.exception("Kundalik zaxira thread'ini ishga tushirib bo'lmadi")
 
     bot_runner = None
     if config.bot_in_process:
@@ -218,6 +252,57 @@ def create_app() -> FastAPI:
         return payload
 
     @application.post(
+        "/api/v1/phone/register",
+        dependencies=[Depends(require_api_key)],
+    )
+    async def phone_register(payload: PhoneRelayRequest):
+        """Windows qurilmasi ko'rsatadigan QR kodni Render relay'ga ro'yxatlaydi."""
+        if not config.phone_unlock_secret:
+            raise HTTPException(status_code=503, detail="PHONE_UNLOCK_SECRET sozlanmagan")
+        if not hmac.compare_digest(payload.signature, _phone_signature(payload.code)):
+            raise HTTPException(status_code=403, detail="Telefon QR imzosi noto'g'ri")
+        _prune_phone_relay()
+        _PHONE_RELAY[payload.code] = {
+            "signature": payload.signature,
+            "expires": time.time() + 600,
+            "unlocked": False,
+        }
+        return {"ok": True, "expires_in": 600}
+
+    @application.post("/api/v1/phone/qr_unlock")
+    async def phone_qr_unlock(payload: PhoneRelayRequest):
+        """Android bir martalik QR so'rovini Render relay'ga yuboradi."""
+        if not config.phone_unlock_secret:
+            raise HTTPException(status_code=503, detail="PHONE_UNLOCK_SECRET sozlanmagan")
+        _prune_phone_relay()
+        item = _PHONE_RELAY.get(payload.code)
+        if item is None or not hmac.compare_digest(
+            str(item.get("signature", "")), payload.signature
+        ):
+            raise HTTPException(status_code=403, detail="QR kodi noto'g'ri yoki eskirgan")
+        if bool(item.get("unlocked")):
+            raise HTTPException(status_code=409, detail="QR kodi allaqachon ishlatilgan")
+        item["unlocked"] = True
+        return {"ok": True}
+
+    @application.post(
+        "/api/v1/phone/poll",
+        dependencies=[Depends(require_api_key)],
+    )
+    async def phone_poll(payload: PhoneRelayRequest):
+        """Windows unlock oynasi relay'dagi Android so'rovini bir marta oladi."""
+        _prune_phone_relay()
+        item = _PHONE_RELAY.get(payload.code)
+        if item is None or not hmac.compare_digest(
+            str(item.get("signature", "")), payload.signature
+        ):
+            return {"ok": False, "pending": False}
+        if not bool(item.get("unlocked")):
+            return {"ok": True, "pending": False}
+        _PHONE_RELAY.pop(payload.code, None)
+        return {"ok": True, "pending": True}
+
+    @application.post(
         "/api/v1/chat",
         response_model=ChatResponse,
         dependencies=[Depends(require_api_key)],
@@ -248,6 +333,25 @@ def create_app() -> FastAPI:
         uid = _resolve_user(user_id)
         messages = await asyncio.to_thread(service.history, uid, limit)
         return {"user_id": uid, "messages": messages}
+
+    @application.post(
+        "/api/v1/info/query",
+        dependencies=[Depends(require_api_key)],
+    )
+    async def info_query(payload: InfoQueryRequest):
+        """Supabase -> laptop (5s) -> oflayn xabar. Javob hech qayerda saqlanmaydi."""
+        from tools import info_query as info_query_tool
+
+        requester = (
+            payload.requester_id
+            if payload.requester_id is not None
+            else config.backend_default_user_id
+        )
+        hub = getattr(application.state, "agent_hub", None)
+        text = await info_query_tool.query_info_async(
+            payload.question, requester, hub=hub
+        )
+        return {"text": text, "requester_id": requester}
 
     @application.api_route(
         "/api/v1/cron/memory-rollup",
