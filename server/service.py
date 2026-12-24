@@ -1,13 +1,14 @@
-"""Backend xizmat qatlami (AI-Free).
+"""Backend xizmat qatlami.
 
 Barcha rejimlarda yagona deterministik yadro ishlatiladi:
   - to'liq (lokal/Windows): `core.orchestrator.process_message` + Windows tool'lari.
   - cloud: `intelligence.decision_engine` (tool'lar faqat laptop agent orqali).
-LLM, vision va Whisper chaqiruvlari yo'q.
+Oddiy backend oqimi deterministik; OpenRouter faqat userbot origin'i uchun yoqiladi.
 """
 from __future__ import annotations
 
 import logging
+import json
 import os
 import time
 from pathlib import Path
@@ -40,14 +41,17 @@ def _userbot_openrouter_chat(user_id: int, text: str) -> dict:
         logger.warning("Userbot OpenRouter modeli bepul emas: %s", model)
         return {"text": "", "user_id": user_id, "source": "ai_unavailable"}
 
-    from userbot.rules import USERBOT_RULES
-
-    prompt = (
-        USERBOT_RULES
-        + "\n\n## Joriy xabar\n"
-        + text
-        + "\n\nFaqat yuboriladigan qisqa javobni qaytar."
-    )
+    prompt_path = Path(__file__).resolve().parent.parent / "userbot" / "prompt.json"
+    try:
+        prompt_data = json.loads(prompt_path.read_text(encoding="utf-8"))
+        system_prompt = "\n".join(
+            [str(prompt_data.get("identity", ""))]
+            + [str(item) for item in prompt_data.get("system", [])]
+            + [str(prompt_data.get("output", ""))]
+        )
+    except Exception:
+        logger.exception("Userbot prompt.json o'qilmadi")
+        return {"text": "", "user_id": user_id, "source": "ai_unavailable"}
     try:
         response = httpx.post(
             "https://openrouter.ai/api/v1/chat/completions",
@@ -59,7 +63,10 @@ def _userbot_openrouter_chat(user_id: int, text: str) -> dict:
             },
             json={
                 "model": model,
-                "messages": [{"role": "user", "content": prompt}],
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": text},
+                ],
                 "temperature": 0.7,
                 "max_tokens": 220,
             },
@@ -71,7 +78,9 @@ def _userbot_openrouter_chat(user_id: int, text: str) -> dict:
             (((data.get("choices") or [{}])[0].get("message") or {}).get("content"))
             or ""
         ).strip()
-        if answer:
+        lowered = answer.lower()
+        forbidden = ("traceback", "exception", "api error", "xatolik:", "failed to")
+        if answer and not answer.startswith("{") and not any(x in lowered for x in forbidden):
             return {"text": answer, "user_id": user_id, "source": "openrouter_free"}
     except Exception:  # noqa: BLE001 - userbot lokal zaxiraga o'tadi
         logger.exception("Userbot OpenRouter javobi olinmadi")

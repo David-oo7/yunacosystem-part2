@@ -616,18 +616,24 @@ async def _on_incoming(event):
     # oldingi "Dostonga xabar" holati "Ertaga vaqting bormi?" savolini
     # oddiy xabar sifatida egasiga yuborib qo'yadi.
     calendar_reply = ""
+    calendar_question = False
     try:
         from userbot.google_calendar import (
             asks_about_tomorrow_availability,
             availability_reply,
         )
-        if asks_about_tomorrow_availability(text):
+        calendar_question = asks_about_tomorrow_availability(text)
+        if calendar_question:
             calendar_reply = await asyncio.to_thread(availability_reply) or ""
     except Exception:
         logger.exception("Google Calendar javobini tayyorlab bo'lmadi")
 
-    if calendar_reply:
+    if calendar_question and calendar_reply:
         reply, source = calendar_reply, "google_calendar"
+    elif calendar_question:
+        # Calendar xatosining texnik matnini hech qachon kontaktga yubormaymiz.
+        reply = "Hozir kalendarimni tekshira olmadim, shuning uchun aniq javob bera olmayman."
+        source = "calendar_unavailable"
     elif awaiting:
         # Xabar kutish holati: har qanday xabar egasiga yetkaziladi.
         forwarded = int(state.get("forwarded") or 0) + 1
