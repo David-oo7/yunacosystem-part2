@@ -372,7 +372,8 @@ def main() -> int:
     logger.info(
         "Userbot worker ishga tushdi (owner=%s, provider=%s)",
         config.owner_id or "yo'q",
-        config.active_provider,
+        # AI providerlar olib tashlangan; userbot lokal yadrodan foydalanadi.
+        os.getenv("YUNA_ACTIVE_PROVIDER", "local").strip() or "local",
     )
 
     # Uxlab qolmaslik uchun o'z-o'zini ping (Render `RENDER_EXTERNAL_URL` beradi).
