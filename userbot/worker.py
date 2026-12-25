@@ -260,7 +260,14 @@ async def _text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def _post_init(application: Application) -> None:
-    userbot_store.init_db()
+    try:
+        userbot_store.init_db()
+    except Exception:
+        # Render'da Postgres vaqtincha ulanmasa ham Telegram menyusi va
+        # /health ishlashda davom etsin; keyingi deploy/restartda qayta urinadi.
+        STATE["userbot"] = "storage_error"
+        logger.exception("Userbot bazasini tayyorlab bo'lmadi")
+        return
     manager.set_notifier(_notify_owner)
 
     owner = config.owner_id
@@ -275,7 +282,13 @@ async def _post_init(application: Application) -> None:
 
     # Render kabi efemer fayl tizimida sessiya Supabase'dan tiklanadi.
     if remote_store.enabled():
-        restored = await asyncio.to_thread(remote_store.restore, owner)
+        try:
+            restored = await asyncio.to_thread(remote_store.restore, owner)
+        except Exception:
+            # Snapshot tiklanmasa userbot akkauntni qayta ulash imkonini
+            # beramiz; bitta Supabase xatosi butun worker'ni yiqitmasin.
+            restored = False
+            logger.exception("Supabase'dan userbot sessiyasini tiklab bo'lmadi")
         logger.info(
             "Supabase'dan sessiya tiklandi" if restored
             else "Supabase'da saqlangan sessiya yo'q (yoki lokal akkaunt ustuvor)"
@@ -310,8 +323,21 @@ async def _serve() -> None:
     Lease faol bo'lsa (lokal bot ishlayapti) polling to'xtatiladi va kutadi.
     Lease tugagach yoki `/control/resume` kelgach polling qayta boshlanadi.
     """
-    application = build_application()
-    await application.initialize()
+    # Telegram API vaqtincha DNS/ulanish xatosi bersa, Render health check
+    # 503 ko'rmasligi uchun health serverni tirik qoldirib qayta urinib turamiz.
+    application = None
+    while application is None:
+        candidate = build_application()
+        try:
+            await candidate.initialize()
+            application = candidate
+        except Exception:
+            logger.exception("Telegram ilovasini boshlashda xato - 15s dan keyin qayta urinadi")
+            try:
+                await candidate.shutdown()
+            except Exception:
+                pass
+            await asyncio.sleep(15)
     # `initialize()` post_init'ni chaqirmaydi (faqat run_polling/run_webhook
     # chaqiradi). Usiz userbot (Telethon) ishga tushmay qoladi.
     if application.post_init is not None:
