@@ -61,6 +61,9 @@ services:
         sync: false
       - key: SESSION_ENCRYPTION_KEY
         sync: false
+      # --- Supabase Postgres (Connect -> Session pooler URI; bo'lmasa SQLite)
+      - key: SUPABASE_DB_URL
+        sync: false
       # --- Sessiyani Supabase'da saqlash ---
       - key: USERBOT_REMOTE_STORE
         value: "1"
@@ -124,6 +127,9 @@ services:
       # --- Deterministik yadro: AI provayderlari yo'q ---
       # Mijozlar shu kalit bilan kiradi (Windows).
       - key: BACKEND_API_KEY
+        sync: false
+      # Supabase Postgres (Connect -> Session pooler URI; bo'lmasa SQLite).
+      - key: SUPABASE_DB_URL
         sync: false
       # Ruxsat etilgan foydalanuvchi (dashboard bilan bir xil).
       - key: ALLOWED_USER_IDS
@@ -191,6 +197,9 @@ services:
         value: https://yuna-backend-suc3.onrender.com
       - key: BACKEND_API_KEY
         sync: false
+      # Supabase Postgres (Connect -> Session pooler URI; bo'lmasa SQLite).
+      - key: SUPABASE_DB_URL
+        sync: false
       # --- Sessiyani Supabase'da saqlash ---
       # migrations/003_userbot_snapshot.sql ni Supabase'da bir marta ishlating.
       # Bu qiymatlar Render dashboard'dagi env bilan AYNAN bir xil bo'lishi shart:
@@ -198,6 +207,8 @@ services:
       # `sync: false` qilingan maxfiy qiymatlar dashboard'da tegilmay qoladi.
       - key: USERBOT_REMOTE_STORE
         value: "1"
+      - key: USERBOT_STORAGE
+        value: "sqlite"
       # Maxfiy emas - dashboard bilan bir xil qiymat (sync uni o'chirmaydi).
       - key: SUPABASE_URL
         value: https://ynuthroleooveuwfstds.supabase.co

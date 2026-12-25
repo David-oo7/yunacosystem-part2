@@ -260,6 +260,14 @@ async def _text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def _post_init(application: Application) -> None:
+    # Userbotning ishchi bazasi Render'da SQLite bo'lsin. Sessiya va sozlamalar
+    # USERBOT_REMOTE_STORE orqali Supabase snapshot'iga sinxronlanadi; alohida
+    # Postgres DSN noto'g'ri bo'lsa, worker startup'ini buzmasligi kerak.
+    if os.getenv("USERBOT_STORAGE", "sqlite").strip().lower() == "sqlite":
+        from memory import pg_compat
+
+        for key in pg_compat.PG_ENV_KEYS:
+            os.environ.pop(key, None)
     try:
         userbot_store.init_db()
     except Exception:
