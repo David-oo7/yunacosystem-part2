@@ -264,7 +264,7 @@ async def _post_init(application: Application) -> None:
     # USERBOT_REMOTE_STORE orqali Supabase snapshot'iga sinxronlanadi; alohida
     # Postgres DSN noto'g'ri bo'lsa, worker startup'ini buzmasligi kerak.
     if os.getenv("USERBOT_STORAGE", "sqlite").strip().lower() == "sqlite":
-        from memory import pg_compat
+        import memory.pg_compat as pg_compat
 
         for key in pg_compat.PG_ENV_KEYS:
             os.environ.pop(key, None)
@@ -277,7 +277,7 @@ async def _post_init(application: Application) -> None:
         # sinaymiz.
         logger.exception("Userbot Postgres bazasini tayyorlab bo'lmadi; SQLite fallback sinanadi")
         try:
-            from memory import pg_compat
+            import memory.pg_compat as pg_compat
 
             for key in pg_compat.PG_ENV_KEYS:
                 os.environ.pop(key, None)

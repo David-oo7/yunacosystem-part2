@@ -51,7 +51,7 @@ def _connect():
 
 @contextmanager
 def _db():
-    from memory import pg_compat
+    import memory.pg_compat as pg_compat
 
     if pg_compat.is_postgres():
         conn = pg_compat.connect()

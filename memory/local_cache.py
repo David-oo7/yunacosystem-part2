@@ -68,11 +68,17 @@ def threshold() -> float:
 
 @contextmanager
 def _connect():
-    Path(config.db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(config.db_path)
+    import memory.pg_compat as pg_compat
+
+    if pg_compat.is_postgres():
+        conn = pg_compat.connect()
+    else:
+        Path(config.db_path).parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(config.db_path)
     try:
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
+        if not pg_compat.is_postgres():
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute(
             """CREATE TABLE IF NOT EXISTS local_response_cache (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

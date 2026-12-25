@@ -26,6 +26,10 @@ def _cloud():
     `YUNA_CLOUD_DB=0` bo'lsa har doim sqlite: Supabase jadvallari tayyor
     bo'lmasa (ae_messages 404) bot har xabarda yiqilib qolmasin.
     """
+    import memory.pg_compat as pg_compat
+
+    if pg_compat.is_postgres():
+        return None  # Supabase (Postgres) ustuvor
     if getattr(config, "cloud_db_enabled", True) and getattr(
         config, "supabase_configured", False
     ):
@@ -38,6 +42,21 @@ def _cloud():
 def _connect():
     """Ulanishni kontekst-menejer sifatida beradi: blok tugaganda (xato bo'lsa ham)
     commit/rollback va close avtomatik bajariladi."""
+    import memory.pg_compat as pg_compat
+
+    if pg_compat.is_postgres():
+        conn = pg_compat.connect()
+        try:
+            _ensure_tables(conn)
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return
+
     Path(config.db_path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(config.db_path)
     try:
