@@ -282,7 +282,14 @@ class Config:
 
     @property
     def db_path(self) -> str:
-        return str(BASE_DIR / self._data.get("db_path", "memory/agent.db"))
+        raw = str(self._data.get("db_path", "memory/agent.db") or "memory/agent.db").strip()
+        # config.yaml Windows'da yaratilgan bo'lsa, Render Linux'ga ko'chganda
+        # `C:\\Users\\...` yo'li yaroqsiz bo'lib qolmasin.
+        windows_absolute = len(raw) >= 3 and raw[1] == ":" and raw[2] in ("\\", "/")
+        if windows_absolute and os.name != "nt":
+            return str(BASE_DIR / "memory" / "agent.db")
+        path = Path(raw)
+        return str(path if path.is_absolute() else BASE_DIR / path)
 
     # ---- Lokal javoblar tizimi ----
 
