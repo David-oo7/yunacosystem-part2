@@ -1425,6 +1425,7 @@ class Companion(QWidget):
 
         # ---- musiqa pleyeri (bot buyruqlari memory/.music_request orqali) ----
         self.music_player = None
+        self._last_music_state_write = 0.0
         try:
             try:
                 from companion_desktop.player import CompanionPlayer
@@ -1610,14 +1611,19 @@ class Companion(QWidget):
             pass
         self._write_music_state()
 
-    def _write_music_state(self):
+    def _write_music_state(self, force: bool = False):
         if self.music_player is None:
+            return
+        now = time.monotonic()
+        # Har 500 ms fayl yozish UI va OneDrive'ni ortiqcha band qiladi.
+        if not force and now - self._last_music_state_write < 1.0:
             return
         try:
             from core import music_request
             data = self.music_player.status_dict()
             data["pid"] = os.getpid()
             music_request.write_state(data)
+            self._last_music_state_write = now
         except Exception:  # noqa: BLE001
             pass
 
@@ -1625,19 +1631,19 @@ class Companion(QWidget):
         if self.music_player is None:
             return
         self.music_player.toggle()
-        self._write_music_state()
+        self._write_music_state(force=True)
 
     def music_next(self):
         if self.music_player is None:
             return
         self.music_player.next()
-        self._write_music_state()
+        self._write_music_state(force=True)
 
     def music_stop(self):
         if self.music_player is None:
             return
         self.music_player.stop()
-        self._write_music_state()
+        self._write_music_state(force=True)
 
     def _music_check(self):
         if not self.listen_music or self._listen_worker is not None:
@@ -3195,6 +3201,11 @@ class LockScreen(QWidget):
         # Noto'g'ri parol
         self._pass_fail_count = getattr(self, "_pass_fail_count", 0) + 1
         self._register_attempt()
+        # Har bir noto'g'ri parol uchun kamera kadrini Telegram'ga fayl sifatida
+        # yuboramiz. Uchinchi urinishda _trigger_third_attempt_alert() o'zining
+        # rasmli ogohlantirishini yuboradi, shuning uchun dublikat qilmaymiz.
+        if self._pass_fail_count < 3:
+            self._capture_intruder_photo()
         self.pass_edit.clear()
         self.pass_edit.setFocus()
         if self._pass_fail_count >= 3:

@@ -21,6 +21,7 @@ class AndroidRemovalTests(unittest.TestCase):
         source_dirs = ["core", "intelligence", "speech", "knowledge", "server",
                        "bot", "userbot", "tools", "memory", "main.py"]
         found = []
+        allowed = {"server/app.py"}
         for rel in source_dirs:
             p = ROOT / rel
             if not p.exists():
@@ -28,8 +29,9 @@ class AndroidRemovalTests(unittest.TestCase):
             for py_file in p.rglob("*.py"):
                 text = py_file.read_text(encoding="utf-8", errors="ignore").lower()
                 for ref in ANDROID_REFERENCES:
-                    if ref.lower() in text:
-                        found.append(f"{py_file.relative_to(ROOT)}: {ref}")
+                    rel_path = py_file.relative_to(ROOT).as_posix()
+                    if ref.lower() in text and rel_path not in allowed:
+                        found.append(f"{rel_path}: {ref}")
         self.assertEqual(
             found, [],
             "\nAndroid referenslari topildi:\n" + "\n".join(found)

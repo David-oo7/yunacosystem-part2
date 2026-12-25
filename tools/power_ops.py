@@ -178,7 +178,11 @@ def _wake_capabilities() -> str:
     ac_timer, dc_timer = _timers_state()
     hw = _wake_script("hardware")
     if hw.get("state") == "ERROR":
-        return f"Xato: apparatni tekshirib bo'lmadi - {hw.get('error', '?')}"
+        return (
+            f"Xato: apparatni tekshirib bo'lmadi - {hw.get('error', '?')}\n"
+            "Uyg'onish faqat sleep/hibernate uchun; haqiqiy shutdown holatidan "
+            "uyg'onish BIOS/RTC sozlamasiga bog'liq."
+        )
     wol = _yes(_truth(hw.get("wol", "")))
     modern = _yes(_truth(hw.get("modernStandby", "")))
     hiber = _yes(_truth(hw.get("hibernate", "")))
