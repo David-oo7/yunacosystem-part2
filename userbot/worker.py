@@ -263,11 +263,22 @@ async def _post_init(application: Application) -> None:
     try:
         userbot_store.init_db()
     except Exception:
-        # Render'da Postgres vaqtincha ulanmasa ham Telegram menyusi va
-        # /health ishlashda davom etsin; keyingi deploy/restartda qayta urinadi.
-        STATE["userbot"] = "storage_error"
-        logger.exception("Userbot bazasini tayyorlab bo'lmadi")
-        return
+        # Render'da noto'g'ri yoki vaqtincha ishlamagan Postgres URL butun
+        # worker'ni yiqitmasin. Userbot ma'lumotlari remote snapshot bilan
+        # saqlanishi mumkin, shuning uchun avval lokal SQLite fallback'ni
+        # sinaymiz.
+        logger.exception("Userbot Postgres bazasini tayyorlab bo'lmadi; SQLite fallback sinanadi")
+        try:
+            from memory import pg_compat
+
+            for key in pg_compat.PG_ENV_KEYS:
+                os.environ.pop(key, None)
+            userbot_store.init_db()
+            logger.warning("Userbot SQLite fallback ishlatmoqda")
+        except Exception:
+            STATE["userbot"] = "storage_error"
+            logger.exception("Userbot SQLite fallback ham ishga tushmadi")
+            return
     manager.set_notifier(_notify_owner)
 
     owner = config.owner_id
