@@ -19,6 +19,7 @@ import hmac
 import json
 import logging
 import os
+import tempfile
 import time
 from contextlib import asynccontextmanager
 
@@ -136,9 +137,12 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(
             "BACKEND_API_KEY bo'sh - cloud server API kalitsiz ishga tushmaydi"
         )
-    # Cloud (Render) rejimida SQLite faqat /tmp da yoziladi.
+    # Cloud (Render) rejimida SQLite vaqtinchalik papkaga yoziladi. Linux'da
+    # bu /tmp, Windows'da esa /tmp odatda mavjud emas va SQLite startup'da
+    # `unable to open database file` bilan yiqiladi.
     if config.cloud_mode and not config.supabase_configured:
-        config._data = {**config._data, "db_path": "/tmp/yuna-agent.db"}
+        db_root = "/tmp" if os.name != "nt" else tempfile.gettempdir()
+        config._data = {**config._data, "db_path": os.path.join(db_root, "yuna-agent.db")}
     try:
         from memory import db, layered_memory
 
